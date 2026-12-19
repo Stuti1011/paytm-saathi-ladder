@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paytm Saathi Ladder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0A2A5E;--sky:#00B9F5;--paper:#F5F8FC;--ink:#14213D;--gold:#E3A82B;--line:#D9E2EF;--card:#fff;--muted:#5B6B86;--warn:#B3261E;--ok:#1B7F4B}
+@media (prefers-color-scheme:dark){:root{--paper:#0C1424;--ink:#E8EEF9;--card:#131E35;--line:#26365A;--muted:#9DB0D1;--navy:#9CC4FF;--warn:#FF8A80;--ok:#6FD39B}}
+*{box-sizing:border-box}html,body{margin:0}
+body{font-family:"Mukta","Noto Sans Devanagari",system-ui,sans-serif;background:var(--paper);color:var(--ink);line-height:1.5}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--card)}
+h1{font-size:1.25rem;margin:0;color:var(--navy)}h1 small{display:block;font-weight:400;font-size:.8rem;color:var(--muted)}
+.lang button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:4px 12px;cursor:pointer}
+.lang button:first-child{border-radius:8px 0 0 8px}.lang button:last-child{border-radius:0 8px 8px 0}
+.lang button[aria-pressed=true]{background:var(--navy);color:var(--paper);border-color:var(--navy)}
+main{max-width:760px;margin:20px auto;padding:0 16px;display:flex;flex-direction:column;gap:16px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+section[hidden]{display:none}
+h2{font-size:1.05rem;margin:0 0 8px;color:var(--navy);display:flex;gap:10px;align-items:center}
+h2 .n{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--navy);color:var(--paper);font-size:.8rem}
+p{margin:0 0 10px}.muted{color:var(--muted);font-size:.9rem}
+button,.btn{font:inherit;font-weight:600;border:0;border-radius:10px;padding:10px 16px;background:var(--sky);color:#00263F;cursor:pointer}
+button.alt{background:transparent;border:1px solid var(--line);color:var(--ink)}
+button:disabled{opacity:.55;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}
+.stat{border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--paper)}
+.stat span{display:block;font-size:.8rem;color:var(--muted)}.stat strong{font-size:1.2rem}
+.stat.hl{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
+svg.chart{width:100%;height:auto;display:block;margin:6px 0}
+.say{border-left:4px solid var(--sky);padding:6px 12px;background:var(--paper);border-radius:0 10px 10px 0}
+#log{display:flex;flex-direction:column;gap:8px;max-height:300px;overflow-y:auto;margin-bottom:10px}
+.msg{max-width:90%;padding:8px 12px;border-radius:14px;white-space:pre-wrap}
+.bot{background:var(--paper);border:1px solid var(--line);align-self:flex-start}
+.me{background:var(--navy);color:var(--paper);align-self:flex-end}
+form{display:flex;gap:8px}input[type=text]{flex:1;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink)}
+.rail{margin:6px 0 4px 12px;padding-left:22px;border-left:3px solid var(--line)}
+.rung{position:relative;padding:10px 12px;margin:0 0 12px;border:1px solid var(--line);border-radius:10px;background:var(--paper);cursor:pointer}
+.rung::before{content:"";position:absolute;left:-33px;top:16px;width:13px;height:13px;border-radius:50%;background:var(--line);border:3px solid var(--card)}
+.rung[aria-pressed=true]{border-color:var(--sky);box-shadow:0 0 0 2px var(--sky) inset}.rung[aria-pressed=true]::before{background:var(--sky)}
+.rung .sip{float:right;font-weight:700}.rung b{color:var(--navy)}
+.bar{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:8px 0 4px;background:var(--line)}.bar i{display:block}
+.legend{font-size:.82rem;color:var(--muted)}
+.ok{border:1px solid var(--ok);border-radius:10px;padding:10px 12px;color:var(--ok);margin-top:10px}
+.guard{margin-top:12px;border-radius:10px;padding:12px;border:1px solid var(--line);background:var(--paper)}
+.guard.high{border-color:var(--warn)}.guard.watch{border-color:var(--gold)}
+.pill{display:inline-block;font-size:.78rem;padding:2px 10px;border-radius:99px;border:1px solid var(--line);margin:0 6px 6px 0;color:var(--muted)}
+label.sl{display:flex;justify-content:space-between;font-weight:600}input[type=range]{width:100%;accent-color:var(--sky)}
+.chk{display:flex;gap:8px;align-items:center;margin:6px 0}
+.tag{font-size:.78rem;color:var(--muted);margin-top:8px}
+.err{color:var(--warn);margin-top:8px}
+.banner{padding:10px 20px;font-weight:600;border-bottom:1px solid var(--line)}.banner.on{background:rgba(27,127,75,.12);color:var(--ok)}.banner.off{background:rgba(179,38,30,.12);color:var(--warn)}
+.banner[hidden]{display:none}
+.warnbox{border:1px solid var(--gold);border-radius:10px;padding:10px 12px;background:var(--paper);margin-top:10px}
+details{margin-top:10px}summary{cursor:pointer;font-weight:600;color:var(--navy)}
+table.und{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:6px}table.und th,table.und td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:top}table.und td.raw{font-family:ui-monospace,Menlo,monospace;font-size:.75rem;color:var(--muted);word-break:break-all}
+.note{font-size:.78rem;color:var(--muted);max-width:760px;margin:0 auto 28px;padding:0 16px}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Paytm Saathi Ladder<small id="sub"></small></h1>
+  <div class="lang" role="group" aria-label="Language"><button id="en" aria-pressed="true">English</button><button id="hi" aria-pressed="false">हिन्दी</button></div>
+</header>
+<div id="banner" class="banner" hidden></div>
+<main>
+  <section id="s1">
+    <h2><span class="n">1</span><span id="t1"></span></h2>
+    <p class="muted" id="d1"></p>
+    <label class="chk"><input type="checkbox" id="consent"><span id="cons"></span></label>
+    <div class="row"><button id="useSample" disabled></button><label class="btn alt" id="upl" style="display:none"><span id="uplt">Upload CSV</span><input type="file" id="file" accept=".csv" hidden></label></div>
+    <div class="tag" id="mode"></div><div class="err" id="err"></div>
+  </section>
+
+  <section id="s2" hidden>
+    <h2><span class="n">2</span><span id="t2"></span></h2>
+    <div class="say" id="found"></div>
+    <div class="stats" id="stats"></div>
+    <svg class="chart" id="chart" viewBox="0 0 640 170" role="img" aria-label="Account balance over three months"></svg>
+    <div class="legend" id="chartleg"></div>
+    <details id="und" open><summary id="undt"></summary><table class="und"><thead><tr><th id="th1"></th><th id="th2"></th><th id="th3"></th></tr></thead><tbody id="undb"></tbody></table></details>
+    <div class="warnbox" id="cushion" hidden></div>
+  </section>
+
+  <section id="s3" hidden>
+    <h2><span class="n">3</span><span id="t3"></span></h2>
+    <div id="log" role="log" aria-live="polite"></div>
+    <form id="f"><input type="text" id="in" autocomplete="off" aria-label="Your message"><button id="send"></button></form>
+  </section>
+
+  <section id="s4" hidden>
+    <h2><span class="n">4</span><span id="t4"></span></h2>
+    <p class="muted" id="rule"></p>
+    <div class="rail" id="rungs"></div>
+    <div class="row"><button id="start"></button></div>
+    <div id="mandate"></div>
+    <div class="row" style="margin-top:10px"><button class="alt" id="stepup" hidden></button></div>
+  </section>
+
+  <section id="s5" hidden>
+    <h2><span class="n">5</span><span id="t5"></span></h2>
+    <p class="muted" id="d5"></p>
+    <label class="sl"><span id="fall"></span><span id="dipv">10%</span></label>
+    <input type="range" id="dip" min="3" max="20" value="10" aria-labelledby="fall">
+    <label class="chk"><input type="checkbox" id="opens"><span id="o1"></span></label>
+    <label class="chk"><input type="checkbox" id="redeem"><span id="o2"></span></label>
+    <button id="sim"></button>
+    <div id="guard"></div>
+  </section>
+</main>
+<p class="note" id="disc"></p>
+
+<script>
+const T={
+en:{sub:"From FD to fund, one small step at a time",
+ t1:"Connect your money (with your consent)",d1:"Saathi reads your last 3 months of UPI and bank transactions to see how your money really flows. Demo uses a synthetic statement. Nothing is stored.",
+ cons:"I agree to let Saathi read my transactions for this demo",sample:"Use sample statement",upl:"Upload your own CSV",
+ t2:"What Saathi found",inc:"Monthly income",out:"Monthly spending",sur:"Left over each month",idle:"Idle beyond a 3-month safety fund",
+ leg:"Dashed line = 3 months of essential spending kept as a safety fund. Gold = money that is just sitting there.",
+ t3:"Two quick questions",send:"Send",ph:"Type your answer",
+ t4:"Your ladder",start:"Start with {a} on day {d}",per:"/month",
+ mand:"Auto-SIP set up (demo). Mandate {id}. First debit on {dt}. You can pause or stop any time.",
+ t5:"A bad day: Saathi on guard",d5:"Simulate a market fall and what the user does. Saathi watches for panic signals and steps in before they sell.",
+ fall:"Market fall",o1:"User opened the app 5 times today",o2:"User tapped Redeem",sim:"Simulate a bad day",
+ risk:{calm:"All calm. No action needed.",watch:"Saathi is watching",high:"Panic risk is high. Saathi steps in"},
+ because:"Why:",keep:"Keep going",pause:"Pause SIP for a month",human:"Talk to a human",
+ chosen:{keep:"Great. Your SIP continues.",pause:"Done. SIP paused for one month. Your units stay invested.",human:"Connecting you to a Paytm Money support executive (demo)."},
+ inv:"Invested",lossl:"Shows lower by",aftr:"Value now",
+ disc:"Prototype for education only. Not investment advice. Investing would happen through a SEBI-registered partner. Mutual fund investments are subject to market risks. Data shown is synthetic.",
+ ai:"Live AI mode",off:"Offline demo mode",
+ ban_on:"Live AI is connected. Saathi is reading and talking with real AI.",ban_off:"AI is not connected. Saathi cannot work without it. Start the server with OPENAI_API_KEY (or OPENAI_BASE_URL) set.",
+ und:"What Saathi understood from your bank text (read by AI, totals added by code)",th1:"Bank text",th2:"Saathi read it as",th3:"Category",
+ cush:"Your account does not yet hold a 3-month safety fund of essential spending. Saathi suggests building that first, then investing.",
+ stepup:"Move up to the next rung (you confirm)",stepmsg:"Rung {n} selected. Review the amount, then tap Start to confirm.",
+ cat:{salary:"Salary",other_income:"Other income",rent:"Rent",emi:"Loan EMI",utilities:"Bills",telecom:"Mobile",groceries:"Groceries",food_delivery:"Food delivery",transport:"Travel",shopping:"Shopping",entertainment:"Entertainment",health:"Health",education:"Education",transfer:"Transfer",investment:"Investment",cash:"Cash",other:"Other"}},
+hi:{sub:"FD से फंड तक, एक छोटा कदम एक बार में",
+ t1:"अपना पैसा जोड़ें (आपकी सहमति से)",d1:"साथी आपके पिछले 3 महीने के UPI और बैंक लेनदेन पढ़कर देखता है कि पैसा असल में कैसे चलता है। डेमो में नकली स्टेटमेंट है। कुछ सेव नहीं होता।",
+ cons:"मैं इस डेमो के लिए साथी को अपने लेनदेन पढ़ने की अनुमति देता/देती हूँ",sample:"सैंपल स्टेटमेंट इस्तेमाल करें",upl:"अपनी CSV अपलोड करें",
+ t2:"साथी ने क्या पाया",inc:"मासिक आमदनी",out:"मासिक खर्च",sur:"हर महीने बचत",idle:"3 महीने के सुरक्षित फंड के बाद बेकार पड़ा",
+ leg:"बिंदीदार रेखा = 3 महीने का ज़रूरी खर्च जो सुरक्षित फंड के रूप में रखा है। सुनहरा हिस्सा = बेकार पड़ा पैसा।",
+ t3:"दो छोटे सवाल",send:"भेजें",ph:"अपना जवाब लिखें",
+ t4:"आपकी सीढ़ी",start:"{d} तारीख को {a} से शुरू करें",per:"/माह",
+ mand:"ऑटो-SIP चालू (डेमो)। मैंडेट {id}। पहली कटौती {dt} को। आप कभी भी रोक या बंद कर सकते हैं।",
+ t5:"बुरा दिन: साथी निगरानी पर",d5:"बाजार गिरावट और यूज़र का व्यवहार दिखाइए। साथी घबराहट के संकेत देखकर बेचने से पहले बीच में आता है।",
+ fall:"बाजार में गिरावट",o1:"यूज़र ने आज ऐप 5 बार खोला",o2:"यूज़र ने रिडीम दबाया",sim:"बुरा दिन दिखाइए",
+ risk:{calm:"सब शांत है। कुछ करने की ज़रूरत नहीं।",watch:"साथी नज़र रख रहा है",high:"घबराहट का जोखिम ज़्यादा है। साथी बीच में आता है"},
+ because:"कारण:",keep:"जारी रखें",pause:"SIP एक महीना रोकें",human:"इंसान से बात करें",
+ chosen:{keep:"बढ़िया। आपकी SIP जारी है।",pause:"हो गया। SIP एक महीने के लिए रुकी। आपकी यूनिट्स निवेशित रहेंगी।",human:"Paytm Money सपोर्ट से जोड़ा जा रहा है (डेमो)।"},
+ inv:"निवेश",lossl:"कम दिखेगा",aftr:"अभी का मूल्य",
+ disc:"यह सिर्फ शिक्षा के लिए प्रोटोटाइप है, निवेश सलाह नहीं। निवेश SEBI-पंजीकृत पार्टनर के ज़रिए होगा। म्यूचुअल फंड निवेश बाजार जोखिमों के अधीन हैं। दिखाया गया डेटा नकली है।",
+ ai:"लाइव AI मोड",off:"ऑफलाइन डेमो मोड",
+ ban_on:"लाइव AI जुड़ा है। साथी असली AI से पढ़ और बात कर रहा है।",ban_off:"AI जुड़ा नहीं है। AI के बिना साथी काम नहीं करता। सर्वर OPENAI_API_KEY (या OPENAI_BASE_URL) के साथ शुरू करें।",
+ und:"साथी ने आपके बैंक टेक्स्ट से क्या समझा (AI ने पढ़ा, जोड़-घटाव कोड ने किया)",th1:"बैंक टेक्स्ट",th2:"साथी ने समझा",th3:"श्रेणी",
+ cush:"आपके खाते में अभी 3 महीने के ज़रूरी खर्च का सुरक्षित फंड नहीं है। साथी पहले वह बनाने की सलाह देता है, फिर निवेश।",
+ stepup:"अगली सीढ़ी पर चढ़ें (आप पुष्टि करेंगे)",stepmsg:"सीढ़ी {n} चुनी गई। राशि देखें, फिर पुष्टि के लिए शुरू करें दबाएँ।",
+ cat:{salary:"सैलरी",other_income:"अन्य आमदनी",rent:"किराया",emi:"लोन EMI",utilities:"बिल",telecom:"मोबाइल",groceries:"किराना",food_delivery:"खाना ऑर्डर",transport:"यात्रा",shopping:"शॉपिंग",entertainment:"मनोरंजन",health:"स्वास्थ्य",education:"शिक्षा",transfer:"ट्रांसफर",investment:"निवेश",cash:"नकद",other:"अन्य"}}
+};
+const COLORS=["#00B9F5","#E3A82B","#0A2A5E"];
+let lang="en",A=null,msgs=[],profile=null,plan=null,rung=0,busy=false;
+const $=id=>document.getElementById(id),t=k=>T[lang][k];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const rs=n=>"₹"+Number(n).toLocaleString("en-IN");
+let AI=false;
+async function post(u,b){const r=await fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});const j=await r.json();if(!r.ok)throw new Error(j.error||"Request failed");return j;}
+function banner(){const b=$("banner");b.hidden=false;b.className="banner "+(AI?"on":"off");b.textContent=AI?t("ban_on"):t("ban_off");$("useSample").disabled=!AI||!$("consent").checked;}
+
+function labels(){
+  document.documentElement.lang=lang;
+  $("sub").textContent=t("sub");$("t1").textContent=t("t1");$("d1").textContent=t("d1");$("cons").textContent=t("cons");
+  $("useSample").textContent=t("sample");$("uplt").textContent=t("upl");$("t2").textContent=t("t2");$("chartleg").textContent=t("leg");
+  $("t3").textContent=t("t3");$("send").textContent=t("send");$("in").placeholder=t("ph");$("t4").textContent=t("t4");
+  $("t5").textContent=t("t5");$("d5").textContent=t("d5");$("fall").textContent=t("fall");$("o1").textContent=t("o1");
+  $("o2").textContent=t("o2");$("sim").textContent=t("sim");$("disc").textContent=t("disc");
+  $("undt").textContent=t("und");$("th1").textContent=t("th1");$("th2").textContent=t("th2");$("th3").textContent=t("th3");$("cushion").textContent=t("cush");$("stepup").textContent=t("stepup");banner();
+}
+function reset(){
+  A=null;msgs=[];profile=null;plan=null;rung=0;
+  ["s2","s3","s4","s5"].forEach(i=>$(i).hidden=true);
+  $("log").innerHTML="";$("stepup").hidden=true;$("start").hidden=false;$("start").disabled=false;$("mandate").innerHTML="";$("guard").innerHTML="";$("err").textContent="";$("mode").textContent="";
+  labels();
+}
+$("consent").onchange=()=>{$("useSample").disabled=!AI||!$("consent").checked;$("upl").style.display=$("consent").checked?"inline-block":"none";};
+
+async function analyze(file){
+  $("err").textContent="";
+  const fd=new FormData();fd.append("lang",lang);if(file)fd.append("file",file);
+  $("mode").textContent="…";
+  let j;try{const r=await fetch("/api/analyze",{method:"POST",body:fd});j=await r.json();if(!r.ok)throw new Error(j.error||"Request failed");}
+  catch(e){$("err").textContent=e.message;$("mode").textContent="";return;}
+  A=j.analysis;$("mode").textContent=t("ai");
+  $("found").textContent=j.message;
+  $("stats").innerHTML=[["inc",A.avg_income],["out",A.avg_outflow],["sur",A.surplus],["idle",A.idle]]
+    .map(([k,v])=>`<div class="stat ${k==="idle"?"hl":""}"><span>${t(k)}</span><strong>${rs(v)}</strong></div>`).join("");
+  drawChart();
+  $("undb").innerHTML=A.understood.map(u=>`<tr><td class="raw">${esc(u.raw)}</td><td>${esc(u.label)}</td><td>${esc(t("cat")[u.cat]||u.cat)}</td></tr>`).join("");
+  $("s2").hidden=false;
+  $("cushion").hidden=A.cushion_ok;
+  if(!A.cushion_ok){["s3","s4","s5"].forEach(i=>$(i).hidden=true);$("s2").scrollIntoView({behavior:"smooth"});return;}
+  msgs=[];$("log").innerHTML="";$("s3").hidden=false;await turn();
+  $("s2").scrollIntoView({behavior:"smooth"});
+}
+function drawChart(){
+  const s=A.series,W=640,H=170,pad=10,max=Math.max(...s.map(p=>p.b))*1.05,min=0;
+  const x=i=>pad+i*(W-2*pad)/(s.length-1),y=v=>H-pad-(v-min)/(max-min)*(H-2*pad);
+  const line=s.map((p,i)=>`${x(i).toFixed(1)},${y(p.b).toFixed(1)}`).join(" ");
+  const by=y(A.buffer);
+  const idle=s.map((p,i)=>`${x(i).toFixed(1)},${Math.min(y(p.b),by).toFixed(1)}`);
+  const area=`${x(0)},${by} ${idle.join(" ")} ${x(s.length-1)},${by}`;
+  $("chart").innerHTML=`<polygon points="${area}" fill="#E3A82B" opacity=".35"/>
+   <line x1="${pad}" x2="${W-pad}" y1="${by}" y2="${by}" stroke="#5B6B86" stroke-dasharray="5 4"/>
+   <polyline points="${line}" fill="none" stroke="#00B9F5" stroke-width="2.5" stroke-linejoin="round"/>`;
+}
+function add(role,text){const d=document.createElement("div");d.className="msg "+(role==="user"?"me":"bot");d.textContent=text;$("log").appendChild(d);$("log").scrollTop=1e9;}
+async function turn(){
+  busy=true;try{await turn2();}catch(e){add("assistant","⚠ "+e.message);}finally{busy=false;}
+}
+async function turn2(){
+  const r=await post("/api/chat",{messages:msgs,lang,analysis:A});
+  msgs.push({role:"assistant",content:r.reply});add("assistant",r.reply);
+  if(r.profile){
+    profile={...r.profile,monthly_surplus:A.surplus,fd_amount:A.latest_balance,idle:A.idle};
+    plan=await post("/api/plan",{profile,lang});rung=0;$("start").disabled=false;$("mandate").innerHTML="";renderPlan();$("s4").hidden=false;$("s5").hidden=!!plan.hold;
+    $("s4").scrollIntoView({behavior:"smooth"});
+  }
+}
+$("f").onsubmit=async e=>{e.preventDefault();const v=$("in").value.trim();if(!v||busy)return;$("in").value="";msgs.push({role:"user",content:v});add("user",v);await turn();};
+
+function renderPlan(){
+  $("rule").textContent=plan.rule;$("rungs").innerHTML="";
+  if(plan.hold){$("start").hidden=true;$("stepup").hidden=true;return;}
+  $("start").hidden=false;
+  plan.rungs.forEach((r,i)=>{
+    const el=document.createElement("div");el.className="rung";el.tabIndex=0;el.setAttribute("role","button");el.setAttribute("aria-pressed",i===rung);
+    const mix=Object.entries(r.mix);
+    el.innerHTML=`<span class="sip">${rs(r.sip)}${t("per")}</span><b>${esc(r.name)}</b><div class="legend">${esc(r.months)}</div>
+     <div class="bar">${mix.map(([k,w])=>`<i style="width:${w}%;background:${COLORS[k.startsWith("Low")?0:k.startsWith("Bal")?1:2]}"></i>`).join("")}</div>
+     <div class="legend">${mix.map(([k,w])=>`${esc(plan.labels[k]||k)} ${w}%`).join(" · ")}</div>`;
+    const pick=()=>{rung=i;renderPlan();};el.onclick=pick;el.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();pick();}};
+    $("rungs").appendChild(el);
+  });
+  $("start").textContent=t("start").replace("{a}",rs(plan.rungs[rung].sip)).replace("{d}",Math.min(28,A.salary_day+1));
+}
+$("start").onclick=async()=>{
+  $("start").disabled=true;
+  const m=await post("/api/autosip",{amount:plan.rungs[rung].sip,salary_day:A.salary_day});
+  $("mandate").innerHTML=`<div class="ok">${esc(t("mand").replace("{id}",m.mandate_id).replace("{dt}",m.first_debit))}</div>`;
+  $("stepup").hidden=rung>=2;
+  $("s5").scrollIntoView({behavior:"smooth"});
+};
+$("stepup").onclick=()=>{ // never automatic: the user moves up and must confirm with Start
+  if(rung<2){rung++;renderPlan();$("start").disabled=false;$("mandate").innerHTML=`<div class="warnbox">${esc(t("stepmsg").replace("{n}",rung+1))}</div>`;$("stepup").hidden=true;}
+};
+$("dip").oninput=()=>$("dipv").textContent=$("dip").value+"%";
+$("sim").onclick=async()=>{
+  $("sim").disabled=true;try{await sim();}catch(e){$("guard").textContent="⚠ "+e.message;}finally{$("sim").disabled=false;}
+};
+async function sim(){
+  const invested=plan.rungs[rung].sip*6;
+  const g=await post("/api/guard",{profile,lang,dip_pct:+$("dip").value,invested,rung,
+    signals:{opens_today:$("opens").checked?5:1,redeem_started:$("redeem").checked}});
+  const el=$("guard");
+  let h=`<div class="guard ${g.risk}"><b>${t("risk")[g.risk]}</b>
+   <div class="stats"><div class="stat"><span>${t("inv")}</span><strong>${rs(invested)}</strong></div>
+   <div class="stat"><span>${t("lossl")}</span><strong>${rs(g.loss)}</strong></div>
+   <div class="stat"><span>${t("aftr")}</span><strong>${rs(g.after)}</strong></div></div>`;
+  if(g.reasons.length)h+=`<div>${t("because")} ${g.reasons.map(r=>`<span class="pill">${esc(r)}</span>`).join("")}</div>`;
+  if(g.message)h+=`<div class="say">${esc(g.message)}</div>`;
+  if(g.actions.length)h+=`<div class="row" style="margin-top:10px">${g.actions.map(a=>`<button class="${a==="keep"?"":"alt"}" data-a="${a}">${t(a)}</button>`).join("")}</div><div id="picked"></div>`;
+  el.innerHTML=h+"</div>";
+  el.querySelectorAll("button[data-a]").forEach(b=>b.onclick=()=>{$("picked").textContent=t("chosen")[b.dataset.a];});
+}
+$("useSample").onclick=()=>analyze(null);
+$("file").onchange=e=>{if(e.target.files[0])analyze(e.target.files[0]);};
+function setLang(l){lang=l;$("en").setAttribute("aria-pressed",l==="en");$("hi").setAttribute("aria-pressed",l==="hi");reset();}
+$("en").onclick=()=>setLang("en");$("hi").onclick=()=>setLang("hi");
+labels();
+fetch("/api/status").then(r=>r.json()).then(s=>{AI=!!s.ai;banner();}).catch(()=>{AI=false;banner();});
+</script>
+</body>
+</html>

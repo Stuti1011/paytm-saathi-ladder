@@ -1,0 +1,466 @@
+"""Paytm Saathi Ladder - prototype backend (v3: AI is required).
+
+Rule of this product: if the AI is removed, it stops working. There is NO scripted offline mode.
+
+  AI does (needs OPENAI_API_KEY or OPENAI_BASE_URL)   | Code does (deterministic, auditable)
+  --------------------------------------------------+-----------------------------------------------
+  Reads messy bank/UPI text (English/Hindi/mixed)   | All arithmetic: income, spend, surplus, idle cash
+  and classifies every line                         | Decides which categories are "essential"
+  Runs the chat, turns answers into a profile       | Clamps/validates the profile
+  Writes the explanation and the panic-guard text   | Ladder sizing, SIP caps, hold rules (short goal,
+                                                    |   no safety fund), panic-signal scoring
+                                                    | Blocks unsafe AI text (guarantees, fund names)
+
+Educational prototype only. Not investment advice. Transaction data here is synthetic.
+The auto-SIP mandate is a MOCK.
+"""
+import csv
+import io
+import json
+import os
+import re
+import statistics
+import uuid
+from collections import defaultdict
+from datetime import date, timedelta
+from decimal import Decimal, ROUND_HALF_UP
+
+from flask import Flask, jsonify, request, send_from_directory
+
+try:
+    from openai import OpenAI
+except ImportError:  # pragma: no cover
+    OpenAI = None
+
+def _load_env(path):
+    if not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            k, v = k.strip(), v.strip().strip('"').strip("'")
+            if k:
+                os.environ.setdefault(k, v)
+
+
+_load_env(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
+
+app = Flask(__name__, static_folder="static")
+MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini") or "gpt-4o-mini"
+BASE_URL = (os.getenv("OPENAI_BASE_URL") or "").strip() or "https://api.openai.com/v1"
+API_KEY = (os.getenv("OPENAI_API_KEY") or "").strip()
+HAS_CUSTOM_BASE_URL = bool((os.getenv("OPENAI_BASE_URL") or "").strip())
+client = OpenAI(api_key=API_KEY or "not-needed", base_url=BASE_URL) if (OpenAI and (API_KEY or HAS_CUSTOM_BASE_URL)) else None
+SAMPLE = os.path.join(os.path.dirname(__file__), "sample_data", "transactions.csv")
+LANG_NAME = {"en": "English", "hi": "Hindi (Devanagari script)"}
+SAFETY_MONTHS = 3          # emergency fund = 3 months of essential spending
+MIN_GOAL_YEARS = 3         # money needed sooner than this stays in FD / liquid savings
+MAX_CHAT_TURNS = 3
+
+
+class AIUnavailable(Exception):
+    """The AI could not be reached, or its answer was unusable or blocked. The product stops here."""
+
+
+@app.errorhandler(AIUnavailable)
+def _ai_down(e):
+    return jsonify({"error": "Saathi's AI is not available right now, so Saathi cannot continue. "
+                             f"Please try again. ({e})", "ai_unavailable": True}), 503
+
+
+def _ask(system, messages, max_tokens=400):
+    if not client:
+        raise AIUnavailable("no OPENAI_API_KEY set")
+    try:
+        r = client.chat.completions.create(
+            model=MODEL,
+            max_tokens=max_tokens,
+            messages=[{"role": "system", "content": system}, *messages],
+        )
+        return (r.choices[0].message.content or "").strip()
+    except Exception as e:  # network, auth, rate limit ...
+        app.logger.warning("LLM call failed: %s", e)
+        raise AIUnavailable("AI call failed")
+
+
+# ---------------------------------------------------------------- output guardrail
+BANNED = re.compile(
+    r"guarante|assured return|risk[- ]?free|no risk|will (?:recover|rise|bounce|go up|double)|definitely|"
+    r"sure[- ]?shot|buy now|sell now|\b(?:nippon|parag parikh|ppfas|mirae|motilal|quant|\buti\b|franklin|"
+    r"aditya birla|sbi mutual|hdfc mutual|icici prudential|axis mutual|kotak mutual|tata mutual|dsp)\b|"
+    r"गारंटी|जोखिम[- ]?मुक्त|बिना जोखिम", re.I)
+
+
+def safe_text(text):
+    return bool(text) and not BANNED.search(text)
+
+
+def ai_text(system, user, max_tokens=300):
+    """AI-written message that must pass the guardrail (one retry), else the product stops."""
+    for _ in range(2):
+        t = _ask(system, [{"role": "user", "content": user}], max_tokens)
+        if safe_text(t):
+            return t
+        app.logger.warning("AI text blocked by guardrail")
+    raise AIUnavailable("reply blocked by the safety filter")
+
+
+def rs(n):
+    return f"Rs {n:,.0f}"
+
+
+def _num(v, default):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return float(default)
+
+
+# ------------------------------------------------------------------ 1. AI reads the transactions
+CATS = ["salary", "other_income", "rent", "emi", "utilities", "telecom", "groceries", "food_delivery",
+        "transport", "shopping", "entertainment", "health", "education", "transfer", "investment",
+        "cash", "other"]
+ESSENTIAL = {"rent", "emi", "utilities", "telecom", "groceries", "transport", "health", "education"}
+CLASSIFY_SYSTEM = (
+    "You classify Indian bank and UPI transaction descriptions. They may be English, Hindi (Devanagari) "
+    "or mixed, with noisy reference codes. Return ONLY a JSON array, no prose, one object per input in the "
+    'same order: {"i": <index>, "cat": <one of: ' + ", ".join(CATS) + '>, "label": <clean name, max 3 words, '
+    "identical for the same merchant or bill every month>}. Salary credits = salary. Rent = rent. Loan EMI or "
+    "ACH debit = emi. Electricity, water, gas, broadband, DTH = utilities. Mobile recharge = telecom. "
+    "Person-to-person transfers = transfer. If unsure use other. Never invent categories.")
+
+
+def _json_array(text):
+    s, e = text.find("["), text.rfind("]")
+    if s < 0 or e <= s:
+        raise ValueError("no array")
+    return json.loads(text[s:e + 1])
+
+
+def classify_transactions(descs, chunk=70, cap=160):
+    """AI step. Returns {description: {cat, label}}. Amounts never pass through the AI."""
+    uniq = sorted(set(descs))[:cap]
+    out = {}
+    for k in range(0, len(uniq), chunk):
+        part = uniq[k:k + chunk]
+        payload = json.dumps([{"i": i, "d": d} for i, d in enumerate(part)], ensure_ascii=False)
+        items = None
+        for _ in range(2):
+            try:
+                items = _json_array(_ask(CLASSIFY_SYSTEM, [{"role": "user", "content": payload}], 3000))
+                break
+            except (ValueError, json.JSONDecodeError):
+                continue
+        if items is None:
+            raise AIUnavailable("could not read the AI's classification")
+        got = 0
+        for it in items:
+            try:
+                d = part[int(it["i"])]
+            except (KeyError, ValueError, IndexError, TypeError):
+                continue
+            cat = it.get("cat") if it.get("cat") in CATS else "other"
+            label = re.sub(r"\s+", " ", str(it.get("label") or d))[:30].strip() or "Other"
+            out[d] = {"cat": cat, "label": label}
+            got += 1
+        if got < len(part) * 0.5:
+            raise AIUnavailable("the AI classified too few lines")
+    return out
+
+
+def parse_csv(text):
+    rows = []
+    for r in csv.DictReader(io.StringIO(text)):
+        rows.append({"date": date.fromisoformat(r["date"]), "desc": r["description"].strip(),
+                     "amount": float(r["amount"]), "balance": float(r["balance"])})
+    rows.sort(key=lambda x: x["date"])
+    if not rows:
+        raise ValueError("no rows")
+    return rows
+
+
+def analyze_rows(rows, cls):
+    """Pure arithmetic on AI-classified rows. The AI supplies categories, never numbers."""
+    def info(r):
+        return cls.get(r["desc"], {"cat": "other", "label": r["desc"][:30]})
+
+    by_month = defaultdict(lambda: {"salary": 0.0, "out": 0.0, "ess": 0.0, "sal_day": None, "sal_amt": 0.0})
+    cat_out = defaultdict(float)
+    for r in rows:
+        m, i = by_month[(r["date"].year, r["date"].month)], info(r)
+        if r["amount"] > 0:
+            if i["cat"] == "salary":
+                m["salary"] += r["amount"]
+                if r["amount"] > m["sal_amt"]:
+                    m["sal_amt"], m["sal_day"] = r["amount"], r["date"].day
+        else:
+            a = -r["amount"]
+            m["out"] += a
+            cat_out[i["cat"]] += a
+            if i["cat"] in ESSENTIAL:
+                m["ess"] += a
+    n = len(by_month)
+    if not any(m["salary"] for m in by_month.values()):
+        raise ValueError("no salary credit was found in this statement")
+    avg_in = sum(m["salary"] for m in by_month.values()) / n
+    avg_out = sum(m["out"] for m in by_month.values()) / n
+    essential = sum(m["ess"] for m in by_month.values()) / n
+    salary_day = int(statistics.median(m["sal_day"] for m in by_month.values() if m["sal_day"]))
+
+    groups = defaultdict(list)
+    for r in rows:
+        if r["amount"] < 0:
+            groups[info(r)["label"].upper()].append(((r["date"].year, r["date"].month), -r["amount"]))
+    fixed = []
+    for k, v in groups.items():
+        if len({mm for mm, _ in v}) >= n and len(v) <= n + 1:
+            amts = [a for _, a in v]
+            if statistics.pstdev(amts) <= 0.2 * statistics.mean(amts):
+                fixed.append({"name": k.title(), "amount": round(statistics.mean(amts) * len(v) / n)})
+    fixed.sort(key=lambda x: -x["amount"])
+
+    seen = {}
+    for r in rows:
+        i = info(r)
+        s = seen.setdefault(i["label"], {"raw": r["desc"], "label": i["label"], "cat": i["cat"], "total": 0.0})
+        s["total"] += abs(r["amount"])
+    understood = sorted(seen.values(), key=lambda x: -x["total"])[:10]
+    for u in understood:
+        u["total"] = round(u["total"])
+
+    daily = {r["date"]: r["balance"] for r in rows}
+    series, last, d = [], rows[0]["balance"], rows[0]["date"]
+    while d <= rows[-1]["date"]:
+        last = daily.get(d, last)
+        series.append({"d": d.isoformat(), "b": round(last)})
+        d += timedelta(days=1)
+
+    latest = rows[-1]["balance"]
+    buffer = SAFETY_MONTHS * essential
+    idle = max(0.0, latest - buffer)
+    return {
+        "months": n, "avg_income": round(avg_in), "avg_outflow": round(avg_out),
+        "surplus": round(max(0.0, avg_in - avg_out)), "salary_day": salary_day, "fixed": fixed[:5],
+        "essential_monthly": round(essential), "safety_months": SAFETY_MONTHS,
+        "latest_balance": round(latest), "buffer": round(buffer), "idle": round(idle),
+        "cushion_ok": idle > 0, "categories": {k: round(v / n) for k, v in sorted(cat_out.items(), key=lambda x: -x[1])},
+        "understood": understood, "series": series,
+    }
+
+
+def explain_analysis(a, lang):
+    facts = {k: v for k, v in a.items() if k not in ("series", "understood", "categories")}
+    system = (f"You are Saathi in the Paytm app. Reply in {LANG_NAME.get(lang, 'English')}, 3 short sentences, "
+              "very simple words. Explain what the numbers show: salary, what is left each month, the "
+              f"{SAFETY_MONTHS}-month safety fund kept aside first, and the idle money beyond it. If idle money is 0, "
+              "say the first step is to build the safety fund. Do not recommend funds or promise returns.")
+    return ai_text(system, f"Facts from the user's consented transactions: {json.dumps(facts, ensure_ascii=False)}")
+
+
+@app.post("/api/analyze")
+def analyze():
+    lang = request.form.get("lang", "en")
+    try:
+        f = request.files.get("file")
+        text = f.read().decode("utf-8-sig") if f else open(SAMPLE, encoding="utf-8").read()
+        rows = parse_csv(text)
+    except Exception as e:
+        return jsonify({"error": f"Could not read the statement: {e}. Use columns date, description, amount, balance."}), 400
+    cls = classify_transactions([r["desc"] for r in rows])      # AI
+    try:
+        a = analyze_rows(rows, cls)                              # code
+    except ValueError as e:
+        return jsonify({"error": f"Could not analyse the statement: {e}."}), 400
+    return jsonify({"analysis": a, "message": explain_analysis(a, lang), "mode": "ai"})
+
+
+# ------------------------------------------------------------------ 2. chat (AI required)
+CHAT_SYSTEM = """You are Saathi, a friendly money guide inside the Paytm app for people who only used
+FDs, gold and savings and fear markets. Reply in {lang} (the user may write Hindi, English or Hinglish),
+1-3 short, simple sentences.
+We ALREADY know from the user's consented transactions: {facts}. Never ask for those again.
+Ask only what data cannot tell, ONE question per turn:
+ - how they would react if Rs 10,000 showed as Rs 9,200 next week
+ - what the money is for and in how many years they need it
+Never name funds, never promise returns, never say buy or sell.
+{force}When you have both answers, end with one final line, exactly:
+PROFILE_JSON: {{"comfort": <1-5, 1=very fearful, 5=comfortable>, "goal": "<short text>", "goal_years": <number>}}"""
+
+
+def clean_profile(d):
+    return {"comfort": max(1, min(5, int(_num(d.get("comfort"), 2)))),
+            "goal": str(d.get("goal") or "savings goal")[:60],
+            "goal_years": max(0.5, min(40.0, _num(d.get("goal_years"), 5)))}
+
+
+@app.post("/api/chat")
+def chat():
+    d = request.get_json(force=True)
+    lang, msgs, a = d.get("lang", "en"), d.get("messages", []), d.get("analysis") or {}
+    n_user = sum(1 for m in msgs if m.get("role") == "user")
+    force = ("You have enough information. Ask nothing more: write one friendly closing sentence and the "
+             "PROFILE_JSON line now, using your best estimate.\n") if n_user >= MAX_CHAT_TURNS else ""
+    facts = (f"income {rs(a.get('avg_income', 0))}/month, surplus {rs(a.get('surplus', 0))}/month, "
+             f"idle cash {rs(a.get('idle', 0))}")
+    hist = msgs if (msgs and msgs[0]["role"] == "user") else [{"role": "user", "content": "Hi"}] + msgs
+    system = CHAT_SYSTEM.format(lang=LANG_NAME.get(lang, "English"), facts=facts, force=force)
+    text = _ask(system, hist, 400)
+    m = re.search(r"PROFILE_JSON:\s*(\{.*\})", text, re.S)
+    profile = None
+    if m:
+        try:
+            profile = clean_profile(json.loads(m.group(1)))
+        except (json.JSONDecodeError, TypeError, AttributeError):
+            profile = None
+        text = text[: m.start()].strip()
+    if force and not profile:
+        raise AIUnavailable("the AI did not return a profile")
+    if not text:
+        text = "धन्यवाद, यह रही आपकी सीढ़ी।" if lang == "hi" else "Thanks, here is your ladder."
+    if not safe_text(text):
+        raise AIUnavailable("reply blocked by the safety filter")
+    return jsonify({"reply": text, "profile": profile, "mode": "ai"})
+
+
+# ------------------------------------------------------------------ 3. plan (rules, auditable)
+LADDER = [
+    {"name": "Rung 1: Test the water", "months": "Months 1-3", "up": 1.0,
+     "mix": {"Low-volatility (liquid / arbitrage)": 100}},
+    {"name": "Rung 2: Get comfortable", "months": "Months 4-9", "up": 1.5,
+     "mix": {"Low-volatility (liquid / arbitrage)": 70, "Balanced / hybrid": 30}},
+    {"name": "Rung 3: Grow steadily", "months": "Months 10-18", "up": 2.0,
+     "mix": {"Low-volatility (liquid / arbitrage)": 50, "Balanced / hybrid": 30, "Broad index fund": 20}},
+]
+BETA = {"Low-volatility (liquid / arbitrage)": 0.05, "Balanced / hybrid": 0.4, "Broad index fund": 1.0}
+HI = {
+    "Rung 1: Test the water": "पहली सीढ़ी: पानी में पैर डालें", "Rung 2: Get comfortable": "दूसरी सीढ़ी: सहज बनें",
+    "Rung 3: Grow steadily": "तीसरी सीढ़ी: धीरे-धीरे बढ़ें",
+    "Months 1-3": "महीने 1-3", "Months 4-9": "महीने 4-9", "Months 10-18": "महीने 10-18",
+    "Low-volatility (liquid / arbitrage)": "कम उतार-चढ़ाव (लिक्विड / आर्बिट्राज)",
+    "Balanced / hybrid": "संतुलित / हाइब्रिड", "Broad index fund": "ब्रॉड इंडेक्स फंड",
+    "rule": "तभी ऊपर की सीढ़ी चढ़ें जब सहज महसूस करें। कभी भी रोकें या एक सीढ़ी नीचे आएँ।",
+}
+RULE_EN = "Move up a rung only when you feel comfortable. Pause or step back any time."
+HOLD = {
+    "short_goal": {
+        "en": f"Money you need within {MIN_GOAL_YEARS} years is best kept in an FD or liquid savings, where it is safe "
+              "and easy to withdraw. Saathi will be here when you have money for a longer goal.",
+        "hi": f"जो पैसा {MIN_GOAL_YEARS} साल के अंदर चाहिए, उसे FD या लिक्विड बचत में रखना बेहतर है, जहाँ वह सुरक्षित "
+              "और आसानी से निकल सके। लंबे लक्ष्य के लिए पैसा हो तो साथी यहीं है।"},
+    "no_cushion": {
+        "en": f"First, build a safety fund of {SAFETY_MONTHS} months of essential spending. Saathi will help you "
+              "invest once that is in place.",
+        "hi": f"पहले {SAFETY_MONTHS} महीने के ज़रूरी खर्च का सुरक्षित फंड बनाइए। वह बन जाए तो साथी निवेश में मदद करेगा।"},
+}
+
+
+def rung_exposure(i):
+    total = sum(Decimal(w) / Decimal(100) * Decimal(str(BETA[k])) for k, w in LADDER[i]["mix"].items())
+    return float(total.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
+
+def build_plan(p, lang="en"):
+    years = _num(p.get("goal_years"), 5)
+    hold = None
+    if years < MIN_GOAL_YEARS:
+        hold = "short_goal"
+    elif p.get("idle") is not None and _num(p.get("idle"), 1) <= 0:
+        hold = "no_cushion"
+    if hold:
+        msg = HOLD[hold]["hi" if lang == "hi" else "en"]
+        return {"hold": hold, "message": msg, "rungs": [], "start_sip": 0, "safe_ceiling": 0,
+                "labels": {}, "rule": msg}
+    comfort = max(1, min(5, int(_num(p.get("comfort"), 2))))
+    surplus = max(0.0, _num(p.get("monthly_surplus"), 5000))
+    start = 500 if comfort <= 2 else 1000
+    start = min(start, max(100, int(surplus * 0.3 // 100 * 100)))
+    rungs = []
+    for i, r in enumerate(LADDER):
+        sip = int(round(start * r["up"] / 50) * 50)
+        rungs.append({**r, "sip": sip, "exposure": rung_exposure(i)})
+    ceiling = int(surplus * 0.3 // 100 * 100)
+    if lang == "hi":
+        rungs = [{**r, "name": HI[r["name"]], "months": HI[r["months"]]} for r in rungs]
+    labels = {k: (HI[k] if lang == "hi" else k) for k in BETA}
+    return {"hold": None, "rungs": rungs, "start_sip": start, "safe_ceiling": ceiling, "labels": labels,
+            "rule": HI["rule"] if lang == "hi" else RULE_EN}
+
+
+@app.post("/api/plan")
+def plan():
+    d = request.get_json(force=True)
+    return jsonify(build_plan(d.get("profile", {}), d.get("lang", "en")))
+
+
+# ------------------------------------------------------------------ 4. auto-SIP (MOCK)
+@app.post("/api/autosip")
+def autosip():
+    d = request.get_json(force=True)
+    day = max(1, min(28, int(_num(d.get("salary_day"), 1)) + 1))  # the day after salary lands
+    today = date.today()
+    nxt = date(today.year, today.month, day)
+    if nxt <= today:
+        nxt = date(today.year + (today.month == 12), (today.month % 12) + 1, day)
+    return jsonify({
+        "mandate_id": "DEMO-" + uuid.uuid4().hex[:8].upper(),
+        "amount": int(_num(d.get("amount"), 500)), "day": day, "first_debit": nxt.isoformat(), "mock": True,
+        "note": "Mock mandate for the prototype. Production would use UPI AutoPay via the licensed partner, with explicit user consent."})
+
+
+# ------------------------------------------------------------------ 5. panic guard
+@app.post("/api/guard")
+def guard():
+    d = request.get_json(force=True)
+    p, lang = d.get("profile", {}), d.get("lang", "en")
+    dip = _num(d.get("dip_pct"), 8)
+    invested = _num(d.get("invested"), 6000)
+    rung = max(0, min(2, int(_num(d.get("rung"), 0))))
+    sig = d.get("signals", {})
+    loss = invested * rung_exposure(rung) * dip / 100
+    years = _num(p.get("goal_years"), 5)
+    goal = p.get("goal", "your goal")
+
+    hi = lang == "hi"
+    opens = int(_num(sig.get("opens_today"), 0))
+    score, reasons = 0, []
+    if dip >= 5:
+        score += 1; reasons.append(f"बाजार {dip:g}% गिरा" if hi else f"market down {dip:g}%")
+    if opens >= 4:
+        score += 2; reasons.append(f"आज ऐप {opens} बार खोला" if hi else f"opened the app {opens} times today")
+    if sig.get("redeem_started"):
+        score += 3; reasons.append("रिडेम्पशन शुरू किया" if hi else "started a redemption")
+    if int(_num(p.get("comfort"), 2)) <= 2:
+        score += 1; reasons.append("गिरावट से घबराहट बताई थी" if hi else "told us they feel nervous about falls")
+    risk = "high" if score >= 4 else ("watch" if score >= 2 else "calm")
+
+    msg = None
+    if risk != "calm":   # the AI writes the intervention; without it Saathi cannot step in
+        msg = ai_text(
+            f"You are Saathi in the Paytm app. Reply in {LANG_NAME.get(lang, 'English')}, 3 short sentences, "
+            "simple words. The user may be about to sell in a panic. Use their own numbers, be honest that "
+            "markets can fall further, do not promise returns, do not name funds. Offer 'pause the SIP "
+            "instead of selling' as a gentle option. Never pressure them.",
+            f"Market fell {dip:g}%. Invested {rs(invested)}, shows {rs(loss)} lower. Goal: {goal}, "
+            f"{years:g} years away. Signals: {', '.join(reasons)}.")
+    return jsonify({"risk": risk, "score": score, "reasons": reasons, "loss": round(loss),
+                    "after": round(invested - loss), "message": msg, "mode": "ai" if msg else "none",
+                    "actions": ["keep", "pause", "human"] if risk != "calm" else []})
+
+
+@app.get("/api/status")
+def status():
+    return jsonify({"ai": client is not None, "model": MODEL})
+
+
+@app.get("/")
+def index():
+    return send_from_directory("static", "index.html")
+
+
+if __name__ == "__main__":
+    if not client:
+        print("\n*** OPENAI_API_KEY (or OPENAI_BASE_URL) is not set. Saathi needs the AI to work; the UI will say so. ***\n")
+    app.run(host="0.0.0.0", port=int(os.getenv("PORT", 5000)), debug=False)
