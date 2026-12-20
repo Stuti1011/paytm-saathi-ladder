@@ -20,35 +20,35 @@ An AI money coach inside Paytm that helps a nervous first-time investor take a s
 
 ### Preserve the existing project
 
-- [ ] Add features inside the existing app. Do not create a second app or dashboard.
-- [ ] Do not delete, rename or replace existing files, routes, functions or variables unless unavoidable.
-- [ ] Keep all existing endpoints working: `/api/status`, `/api/analyze`, `/api/chat`, `/api/plan`, `/api/autosip`, `/api/guard`.
-- [ ] Do not remove transaction analysis, profiling, the 3-rung ladder, the chatbot, the mock Auto-SIP or the panic guard.
-- [ ] Put new backend code in new modules. In `app.py` and `static/index.html` make only small changes (register routes, add UI sections).
-- [ ] Create a Git checkpoint before starting. Run `python -m pytest -q` after every task.
-- [ ] Work one task at a time. Do not mark a feature done just because its UI exists: the calculation, API handling, error handling and tests must work too.
+- [x] Add features inside the existing app. Do not create a second app or dashboard.
+- [x] Do not delete, rename or replace existing files, routes, functions or variables unless unavoidable.
+- [x] Keep all existing endpoints working: `/api/status`, `/api/analyze`, `/api/chat`, `/api/plan`, `/api/autosip`, `/api/guard`.
+- [x] Do not remove transaction analysis, profiling, the 3-rung ladder, the chatbot, the mock Auto-SIP or the panic guard.
+- [x] Put new backend code in new modules. In `app.py` and `static/index.html` make only small changes (register routes, add UI sections).
+- [x] Create a Git checkpoint before starting. Run `python -m pytest -q` after every task.
+- [x] Work one task at a time. Do not mark a feature done just because its UI exists: the calculation, API handling, error handling and tests must work too.
 
 ### AI is required, code does the numbers
 
-- [ ] **If the AI is removed, Saathi stops.** No scripted offline mode. If the AI call fails or is blocked, show the red "Saathi cannot continue" state (reuse `AIUnavailable`).
-- [ ] **AI does:** reads messy text, classifies spending, judges behaviour from evidence, explains results, writes calm messages in Hindi or English.
-- [ ] **Code does:** every rupee amount, projection, simulation, threshold, hold rule and decision table. The AI never outputs a figure that code has not computed.
-- [ ] Reuse `_ask`, `ai_text`, `safe_text`. Short prompts, `max_tokens` <= 300, cache AI and API responses in `cache/` to save tokens and calls.
+- [x] **If the AI is removed, Saathi stops.** No scripted offline mode. If the AI call fails or is blocked, show the red "Saathi cannot continue" state (reuse `AIUnavailable`).
+- [x] **AI does:** reads messy text, classifies spending, judges behaviour from evidence, explains results, writes calm messages in Hindi or English.
+- [x] **Code does:** every rupee amount, projection, simulation, threshold, hold rule and decision table. The AI never outputs a figure that code has not computed.
+- [ ] Reuse `_ask`, `ai_text`, `safe_text`. Short prompts, `max_tokens` <= 300, cache AI and API responses in `cache/` to save tokens and calls. *(Partly: every explanation and message uses 300; the original chat uses 400 and classification needs room for a JSON array of up to 70 lines. NAV data is cached in `cache/`; AI classifications are cached **in memory only** for 30 minutes, on purpose, because they are personal financial data.)*
 
 ### Safety and compliance
 
-- [ ] Never promise or predict returns. Never name funds or stocks. Never say buy, sell or withdraw.
-- [ ] When the market falls, offer only options inside the fixed ladder: **Hold**, **Pause new SIP**, **Talk to a human**. Never raise a SIP without the user's tap.
-- [ ] Label every projection: "Illustration with assumed rates. Not a forecast." Label every replay: "Replay of real past data. Not a forecast."
-- [ ] Spending guidance is budgeting help, not investment advice. Whether graduated allocations need an advisory-registered partner is an **open item** to settle with the SEBI-registered partner.
-- [ ] Kind tone, no shaming, no fear-based alerts. The user always decides.
-- [ ] Never imply a goal will definitely fail. Never treat a high balance as proof of spare money.
+- [x] Never promise or predict returns. Never name funds or stocks. Never say buy, sell or withdraw.
+- [x] When the market falls, offer only options inside the fixed ladder: **Hold**, **Pause new SIP**, **Talk to a human**. Never raise a SIP without the user's tap.
+- [x] Label every projection: "Illustration with assumed rates. Not a forecast." Label every replay: "Replay of real past data. Not a forecast."
+- [x] Spending guidance is budgeting help, not investment advice. Whether graduated allocations need an advisory-registered partner is an **open item** to settle with the SEBI-registered partner.
+- [x] Kind tone, no shaming, no fear-based alerts. The user always decides.
+- [x] Never imply a goal will definitely fail. Never treat a high balance as proof of spare money.
 
 ### Consent and data
 
-- [ ] Separate, per-purpose consent: "read my transactions to find spare money", "analyse my spending", "alert me when my FD matures". One-tap withdrawal. Ask once, no repeated pop-ups.
-- [ ] If the user refuses: Saathi still works. They can type their numbers, and the replay and simulator features still run on public market data. A normal non-AI route to invest always stays available.
-- [ ] Collect only what is needed. No personal financial data in logs. Delete after a set period. Build to the DPDP Act standard.
+- [x] Separate, per-purpose consent: "read my transactions to find spare money", "analyse my spending", "alert me when my FD matures". One-tap withdrawal. Ask once, no repeated pop-ups. *(Unticking a consent box calls `POST /api/consent/withdraw`, which forgets the statement and its AI reading at once.)*
+- [ ] If the user refuses: Saathi still works. They can type their numbers, and the replay and simulator features still run on public market data. A normal non-AI route to invest always stays available. *(Typing numbers, the simulator, goals and replays all work without consent. Open: investing itself is a mock here, so the "normal route to invest" belongs to the partner app.)*
+- [ ] Collect only what is needed. No personal financial data in logs. Delete after a set period. Build to the DPDP Act standard. *(Partly: statements and classifications live in memory for 30 minutes and are never logged or written to disk; goals and alert settings are stored in `data/` until the user deletes them. A DPDP review is still open.)*
 
 ---
 
@@ -142,18 +142,19 @@ An AI money coach inside Paytm that helps a nervous first-time investor take a s
 - [x] Stress-test scenario and user-adjustable return assumptions.
 - [x] Show how a market decline changes future value, how a different monthly amount changes goal completion, and how a different deadline changes the required amount.
 - [x] The graph redraws instantly on input changes using plain JavaScript maths (no AI call per drag).
-- [ ] Historical values never change because a future assumption changed. *(Needs F2: there is no real history on the graph yet.)*
-- [ ] Use historical returns to size volatility. Show maximum historical drawdowns. State "past performance does not guarantee future results". *(Needs F2. The disclaimer is already shown under "Change the assumptions".)*
-- [ ] Optional advanced: Monte Carlo range of outcomes with documented assumptions, never presented as a probability guarantee.
+- [x] Historical values never change because a future assumption changed. *(The real past is drawn in its own chart from NAVs and the user's amounts only; the history route takes no rate at all, and a test sends wildly different rates and gets identical history.)*
+- [x] Use historical returns to size volatility. Show maximum historical drawdowns. State "past performance does not guarantee future results".
+- [x] Optional advanced: Monte Carlo range of outcomes with documented assumptions, never presented as a probability guarantee.
 - [x] Beginner-friendly design: green for gain, red for loss, rounded cards, mobile responsive.
 
 **Built:** a new **Investment simulator** section on the page (English and Hindi, light and dark, phone and desktop) and `POST /api/simulator/scenarios`. Three paths at assumed yearly rates (positive 12%, neutral 8%, negative 3%, all editable, kept in that order) plus a **stress test**: the neutral path with a one-time fall (default 30%, mid-way, both adjustable). With a goal, each path shows the goal covered and the monthly amount needed by the chosen deadline. The browser recomputes everything in `static/scenarios.js` with no network call; a test runs that file under Node and checks it matches `scenario_engine.py`. "Ask Saathi to explain this graph" calls the AI with computed numbers only (same guard as F1), and the old explanation is cleared as soon as an input changes. Tests: `tests/test_scenario_engine.py`.
+
+**Built (real history):** **Look back with real data** (`POST /api/simulator/history`) replays the user's own amounts over the most recent months of real month-end NAVs for the chosen category, in a separate purple chart, with the volatility, the spread of real rolling returns (window = the chosen duration, at least 12 months) and the deepest real fall with its dates and recovery. **Use history as my assumptions** sets positive, neutral and negative to the 75th, 50th and 25th percentile of those real returns and the stress fall to the deepest real fall. The synthetic sample is never used as history, and a series with an unexplained one-day jump of more than 30% (a provider glitch) is refused. **Show range of outcomes** (`POST /api/simulator/range`) shades the middle 80% of 500 seeded paths around the neutral rate; monthly growth is lognormal with the chosen volatility, and volatility 0 gives exactly the neutral path. It is labelled "not a probability or a guarantee". Tests: `tests/test_history.py`.
 
 ### F5. Play the Dip (decision game)
 
 **Files:** `scenario_engine.py`, route in `app.py`, `static/index.html`
 
-- [ ] Pause the Time Machine replay at the worst point.
 - [x] Pause the Time Machine replay at the worst point.
 - [x] User picks **Hold / Pause SIP / Sell**, then the replay continues and shows all three outcomes.
 - [x] `POST /api/decision`: code computes outcomes, AI writes a kind, honest 2-sentence reaction (no blame, no promise).
@@ -250,13 +251,13 @@ An AI money coach inside Paytm that helps a nervous first-time investor take a s
 
 **New file:** `market_alerts.py`
 
-- [ ] Triggers: significant fall in a chosen benchmark (not enabled: no verified benchmark feed is configured).
+- [x] Triggers: significant fall in a chosen benchmark. *(The benchmark is the real NAV of a Nifty 50 index fund, labelled as such, since no licensed index feed is configured.)*
 - [x] Triggers: significant fall in a supported fund NAV, value below a user-set threshold and new NAV data.
 - [x] Configurable thresholds and cooldown (`POST /api/alerts/preferences`, `GET /api/alerts`).
 - [x] AI explanations use verified backend figures, state uncertainty and do not invent causes.
 - [x] Tests: threshold and cooldown behavior.
 
-**Built:** Alert preferences and cooldowns are stored locally in ignored `data/alerts.json`. Alerts use live or stale MFAPI NAV data, never the synthetic sample. Without a verified benchmark source, benchmark alerts are explicitly unavailable rather than faked. The UI can configure a NAV decline threshold and optionally units/value threshold.
+**Built:** Alert preferences and cooldowns are stored locally in ignored `data/alerts.json`. Alerts use live or stale MFAPI NAV data, never the synthetic sample. Without a verified benchmark source, benchmark alerts are explicitly unavailable rather than faked. The UI can configure a NAV decline threshold and optionally units/value threshold. **Benchmark alert:** "Alert me when the market falls" fires when the Nifty 50 index fund NAV is a chosen % below its 30-day high (default 10%), once per cooldown, never from sample data. A fall alert has an **I want to redeem** button that opens the F15 cooling-off screen. Tests: `tests/test_history.py`.
 
 ### F14. Goal-Impact Alerts
 
@@ -298,12 +299,12 @@ An AI money coach inside Paytm that helps a nervous first-time investor take a s
 
 ## 6. UI and navigation
 
-- [ ] Add new sections inside the existing interface: **Overview, Investment Simulator, My Goals, Spending Mirror, Market Insights, Alerts**. Do not remove existing navigation.
-- [ ] Clean, light, Groww-inspired simplicity (inspiration only, no copying of branding). White or very light background, rounded cards, simple type.
-- [ ] Green for gains, red for losses, neutral colours for information.
-- [ ] Mobile and desktop responsive. Minimal animation.
-- [ ] Reusable components: amount input, duration selector, dynamic graph, scenario cards, goal form, goal progress, market movement indicator, alert panel, AI explanation panel, cooling-off screen.
-- [ ] Every screen shows its disclaimer: "AI-generated, not investment advice".
+- [x] Add new sections inside the existing interface: **Overview, Investment Simulator, My Goals, Spending Mirror, Market Insights, Alerts**. Do not remove existing navigation. *(A sticky section bar: Overview, Investment simulator, My goals, Spending mirror, Market insights, Alerts, Time Machine, Saathi Sunday.)*
+- [x] Clean, light, Groww-inspired simplicity (inspiration only, no copying of branding). White or very light background, rounded cards, simple type.
+- [x] Green for gains, red for losses, neutral colours for information.
+- [x] Mobile and desktop responsive. Minimal animation.
+- [x] Reusable components: amount input, duration selector, dynamic graph, scenario cards, goal form, goal progress, market movement indicator, alert panel, AI explanation panel, cooling-off screen. *(Plain HTML with shared CSS classes and helper functions, no framework.)*
+- [x] Every screen shows its disclaimer: "AI-generated, not investment advice".
 
 ---
 
@@ -357,8 +358,8 @@ MARKET_DATA_PROVIDER=
 MARKET_DATA_API_KEY=
 ```
 
-- [ ] Add the two `MARKET_DATA_*` variables to `.env.example`.
-- [ ] Never hardcode keys. Never expose keys in frontend JavaScript.
+- [x] Add the two `MARKET_DATA_*` variables to `.env.example`.
+- [x] Never hardcode keys. Never expose keys in frontend JavaScript.
 
 ---
 
@@ -366,31 +367,31 @@ MARKET_DATA_API_KEY=
 
 ### Existing functionality still works
 
-- [ ] Homepage loads
-- [ ] Transaction analysis, profiling, chatbot
-- [ ] Investment ladder and mock Auto-SIP
-- [ ] Panic guard
-- [ ] All existing API routes
-- [ ] All 19 existing tests pass
+- [x] Homepage loads
+- [x] Transaction analysis, profiling, chatbot
+- [x] Investment ladder and mock Auto-SIP
+- [x] Panic guard
+- [x] All existing API routes
+- [x] All 19 existing tests pass
 
 ### New functionality
 
 - [x] Rs 500 lump sum and monthly SIP calculations
 - [x] Different durations
 - [x] Positive, neutral, negative and stress scenarios
-- [ ] Historical data processed correctly, latest NAV fetched
-- [ ] API failure handled, and missing data never creates fake "live" values
+- [x] Historical data processed correctly, latest NAV fetched
+- [x] API failure handled, and missing data never creates fake "live" values
 - [x] Graph updates when inputs change
 - [x] Goal and contribution-planning calculations
 - [x] Spending Mirror totals and freeable amount
-- [ ] FD-maturity detection and split
-- [ ] Alerts fire at the correct thresholds and not too often
-- [ ] Goal-impact alerts
-- [ ] Decision table branches in the Calm Fall Guide
-- [ ] AI messages use only backend-computed numbers
-- [ ] Every new AI feature has a "no AI means it stops" test
-- [ ] Unsafe AI text (guarantees, fund names, buy/sell) is blocked
-- [ ] Mobile layout
+- [x] FD-maturity detection and split
+- [x] Alerts fire at the correct thresholds and not too often
+- [x] Goal-impact alerts
+- [x] Decision table branches in the Calm Fall Guide
+- [x] AI messages use only backend-computed numbers
+- [x] Every new AI feature has a "no AI means it stops" test
+- [x] Unsafe AI text (guarantees, fund names, buy/sell) is blocked
+- [x] Mobile layout
 
 ---
 
@@ -398,15 +399,15 @@ MARKET_DATA_API_KEY=
 
 Work in phases. After each phase: run tests, confirm existing features, list files changed.
 
-- [ ] **Phase 1:** inspect the repo, run the app and tests, Git checkpoint, write the plan
+- [x] **Phase 1:** inspect the repo, run the app and tests, Git checkpoint, write the plan
 - [x] **Phase 2:** F1 calculator engine
-- [ ] **Phase 3:** F2 market data
-- [ ] **Phase 4:** F3 Time Machine, F4 graph, F5 Play the Dip
+- [x] **Phase 3:** F2 market data
+- [x] **Phase 4:** F3 Time Machine, F4 graph, F5 Play the Dip
 - [x] **Phase 5:** F6 goal tracker, F7 contribution planner
 - [x] **Phase 6:** F8 Spending Mirror, F9 weekly check-in
-- [ ] **Phase 7:** F10 FD trigger, F11 behaviour profile, F12 Practice SIP
-- [ ] **Phase 8:** F13, F14, F15 alerts and Calm Fall Guide, F16 chat with the simulator
-- [ ] **Phase 9:** integration, regression tests, mobile check, README and demo script update, backup video
+- [x] **Phase 7:** F10 FD trigger, F11 behaviour profile, F12 Practice SIP
+- [x] **Phase 8:** F13, F14, F15 alerts and Calm Fall Guide, F16 chat with the simulator
+- [ ] **Phase 9:** integration, regression tests, mobile check, README and demo script update, backup video *(Integration, regression tests, mobile check and README done; the demo script update and the backup video are for the team.)*
 
 **If time is short, build only:** F3 Time Machine, F5 Play the Dip, F6 Goal Tracker, F8 Spending Mirror, F15 Cooling-off Screen, plus the README and demo update.
 
@@ -414,15 +415,15 @@ Work in phases. After each phase: run tests, confirm existing features, list fil
 
 ## 11. Acceptance journey
 
-- [ ] User opens Saathi and all existing features still work.
+- [x] User opens Saathi and all existing features still work.
 - [x] User gives consent and Saathi shows their spending mirror and spare money.
 - [x] User sees that trimming a habit adds Rs X a month to their goal.
 - [x] User opens the simulator, enters Rs 500, picks one or two years, and sees positive, neutral and negative paths.
 - [x] User creates a goal and sees the monthly amount needed versus what they can afford.
-- [ ] User runs the Time Machine through a real past fall and plays the dip.
-- [ ] A market fall triggers a calm alert, then the cooling-off screen if the user taps Redeem.
-- [ ] Saathi explains the effect on the investment and the goal, in English or Hindi.
-- [ ] Every number comes from verified data and deterministic code. The AI only explains.
+- [x] User runs the Time Machine through a real past fall and plays the dip.
+- [x] A market fall triggers a calm alert, then the cooling-off screen if the user taps Redeem.
+- [x] Saathi explains the effect on the investment and the goal, in English or Hindi.
+- [x] Every number comes from verified data and deterministic code. The AI only explains.
 
 ---
 
@@ -430,7 +431,7 @@ Work in phases. After each phase: run tests, confirm existing features, list fil
 
 - Transaction data is **synthetic**. The auto-SIP mandate is a **mock**.
 - The live AI has not yet been run end to end with a real key. Do this before any demo, and keep a recorded backup video.
-- Market data provider is **not yet chosen or verified**. Mutual fund NAVs update once a day.
+- Market data comes from **MFAPI** (public mutual-fund NAVs, checked 2026-12-20). Mutual fund NAVs update once a day. The three categories map to Direct Plan Growth schemes (a liquid fund, a balanced-advantage fund and a Nifty 50 index fund); the earlier codes pointed to an IDCW debt plan, an ELSS and an active large & midcap fund, which gave wrong history. The "market benchmark" is the Nifty 50 index fund's NAV, not the index itself.
 - The cooling-off delay on redemption is a **mock** until a SEBI-registered partner approves it.
 - All projections use stated assumptions and are not forecasts.
 - Open for the partner and legal teams: advisory-registration category, revenue model (direct plans pay no commission), DPDP consent wording, UPI AutoPay fee rules, and any new SEBI or RBI AI guidelines.

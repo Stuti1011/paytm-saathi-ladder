@@ -26,7 +26,7 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
 
-from market_data import MarketDataError, get_market_data
+from market_data import MarketDataError, category_for_scheme, get_market_data
 import scenario_engine
 from scenario_engine import calculate_decision, practice_sip, replay_sip
 from signals import clamp_comfort, extract_signals
@@ -603,6 +603,37 @@ def simulator_scenarios():
     return jsonify(res)
 
 
+@app.post("/api/simulator/history")
+def simulator_history():
+    """F4 + F2: the user's SIP replayed on real NAVs, plus volatility, drawdown and history-sized assumptions.
+    Takes no assumed rate, so changing an assumption can never change the history. Never uses the sample."""
+    d = request.get_json(silent=True) or {}
+    try:
+        x = sim.parse_inputs({k: d.get(k) for k in ("initial", "monthly_sip", "period", "months") if k in d})
+        code = str(d.get("scheme_code") or "119063")
+        category_for_scheme(code)
+    except (ValueError, MarketDataError) as e:
+        return jsonify({"error": str(e)}), 400
+    try:
+        return jsonify(scen.real_history(code, x["initial"], x["monthly_sip"], x["months"]))
+    except (ValueError, MarketDataError) as e:
+        return jsonify({"error": str(e), "history_unavailable": True}), 503
+
+
+@app.post("/api/simulator/range")
+def simulator_range():
+    """F4 optional: Monte Carlo range around the neutral rate (code only, seeded, never a probability)."""
+    d = request.get_json(silent=True) or {}
+    try:
+        x = sim.parse_inputs({k: d.get(k) for k in ("initial", "monthly_sip", "period", "months", "annual_rate_pct")
+                              if k in d})
+        res = scen.monte_carlo(x["initial"], x["monthly_sip"], x["months"], x["annual_rate_pct"],
+                               _num(d.get("volatility_pct"), scen.DEFAULT_VOL_PCT))
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    return jsonify(res)
+
+
 @app.post("/api/saathi/explain-simulation")
 def explain_simulation():
     d = request.get_json(silent=True) or {}
@@ -670,6 +701,10 @@ def alerts_list():
             facts = (f"Verified NAV change {alert['change_pct']:g}%, reference NAV "
                      f"{alert['reference_nav']:g}, current NAV {alert['latest_nav']:g}.")
             allowed = {abs(alert["change_pct"]), alert["reference_nav"], alert["latest_nav"]}
+        elif alert["type"] == "benchmark_fall":
+            facts = (f"Verified benchmark ({alert['benchmark']}) is {alert['change_pct']:g}% below its highest NAV of "
+                     f"the last {alert['window_days']} days ({alert['peak_nav']:g}); latest NAV {alert['latest_nav']:g}.")
+            allowed = {abs(alert["change_pct"]), alert["peak_nav"], alert["latest_nav"], alert["window_days"]}
         elif alert["type"] == "value_threshold":
             facts = (f"Computed current value Rs {alert['current_value']:g}, user threshold "
                      f"Rs {alert['threshold']:g}.")
@@ -712,7 +747,6 @@ def goal_impact(gid):
         "rates": rates,
     }
     previous = market_alerts.STORE.goal_snapshot(gid)
-    market_alerts.STORE.goal_snapshot(gid, snapshot)
     previous_value = previous.get("value") if previous else None
     changed = previous_value is not None and abs(current_value - float(previous_value)) >= 0.01
     result = {
@@ -745,6 +779,8 @@ def goal_impact(gid):
             json.dumps(facts, ensure_ascii=False),
             set(vals),
         )
+    # Saved only now: if the explanation failed (503), the change is still reported on the next check.
+    market_alerts.STORE.goal_snapshot(gid, snapshot)
     return jsonify(result)
 
 
@@ -761,6 +797,15 @@ def _load_rows(f):
 
 app.register_blueprint(spend.make_blueprint(types.SimpleNamespace(
     load_rows=_load_rows, classify=classify_transactions, explain=_explain, lang_names=LANG_NAME)))
+
+
+@app.post("/api/consent/withdraw")
+def consent_withdraw():
+    """One-tap withdrawal of the "read my transactions" / "analyse my spending" consent: forget the statement
+    text and the AI's reading of it now, instead of waiting for the 30-minute expiry. Nothing else is kept."""
+    CLASSIFY_CACHE.clear()
+    LAST_STATEMENT.clear()
+    return jsonify({"withdrawn": True, "forgotten": ["statement", "classification"]})
 
 
 @app.get("/api/status")

@@ -65,6 +65,12 @@ table.und{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:6px}ta
 .time-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:10px}
 .time-card{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--paper)}
 .time-card strong{display:block}.time-card span{color:var(--muted);font-size:.82rem}
+nav#topnav{position:sticky;top:0;z-index:10;display:flex;gap:6px;overflow-x:auto;padding:8px 16px;background:var(--card);border-bottom:1px solid var(--line);scrollbar-width:none}
+nav#topnav::-webkit-scrollbar{display:none}
+nav#topnav a{flex:0 0 auto;font-size:.85rem;font-weight:600;padding:5px 12px;border-radius:99px;border:1px solid var(--line);color:var(--ink);text-decoration:none;white-space:nowrap}
+nav#topnav a[aria-current=true]{background:var(--navy);color:var(--paper);border-color:var(--navy)}
+section{scroll-margin-top:56px}.sdisc{font-size:.74rem;color:var(--muted);margin-top:12px;padding-top:8px;border-top:1px dashed var(--line)}
+@media (max-width:520px){main{margin:12px auto;padding:0 10px}section{padding:14px 12px}header{padding:10px 12px}}
 .cooling{position:fixed;inset:0;z-index:20;background:var(--paper);overflow:auto;padding:20px;display:grid;place-items:center}
 .cooling[hidden]{display:none}.cooling-card{width:min(720px,100%);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
 .cooling-card h2{color:var(--warn)}
@@ -78,6 +84,8 @@ table.und{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:6px}ta
 .chips{gap:6px;margin:4px 0 10px}.chips button{padding:4px 12px;border-radius:99px;font-weight:600;font-size:.85rem}
 .chips button[aria-pressed=false]{background:transparent;border:1px solid var(--line);color:var(--ink)}
 .gain{color:var(--ok)}.loss{color:var(--warn)}
+:root{--hist:#6B4FBB;--band:rgba(0,119,182,.14)}@media (prefers-color-scheme:dark){:root{--hist:#B9A6F5;--band:rgba(92,200,245,.16)}}
+.fld select{font:inherit;font-weight:400;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);width:100%}
 .chartwrap{position:relative}#simchart{touch-action:pan-y;cursor:crosshair}
 .tip{position:absolute;top:6px;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:.8rem;box-shadow:0 4px 14px rgba(0,0,0,.12);white-space:nowrap}
 .tip[hidden]{display:none}.tip b{display:block;margin-bottom:2px}
@@ -119,6 +127,7 @@ table.fit td.n{text-align:right;white-space:nowrap}table.fit th.n{text-align:rig
   <div class="lang" role="group" aria-label="Language"><button id="en" aria-pressed="true">English</button><button id="hi" aria-pressed="false">हिन्दी</button></div>
 </header>
 <div id="banner" class="banner" hidden></div>
+<nav id="topnav" aria-label="Sections"></nav>
 <main>
   <section id="s1">
     <h2><span class="n">1</span><span id="t1"></span></h2>
@@ -155,14 +164,19 @@ table.fit td.n{text-align:right;white-space:nowrap}table.fit th.n{text-align:rig
     <h2><span class="n">!</span><span id="alertsTitle"></span></h2>
     <div class="simgrid">
       <label class="fld"><span id="alertCategoryLabel"></span><select id="alertCategory">
-        <option value="118834">Broad index fund</option>
-        <option value="120503">Balanced / hybrid</option>
-        <option value="119551">Low-volatility</option>
+        <option value="119063">Broad index fund</option>
+        <option value="118968">Balanced / hybrid</option>
+        <option value="103734">Low-volatility</option>
       </select></label>
       <label class="fld"><span id="alertDropLabel"></span><input id="alertDrop" type="number" min="0.1" max="90" value="5"></label>
       <label class="fld"><span id="alertUnitsLabel"></span><input id="alertUnits" type="number" min="0" step="any"></label>
       <label class="fld"><span id="alertValueLabel"></span><input id="alertValue" type="number" min="0" step="any"></label>
     </div>
+    <div class="simgrid">
+      <label class="chk"><input type="checkbox" id="benchEnabled"><span id="benchEnabledLabel"></span></label>
+      <label class="fld"><span id="benchDropLabel"></span><input id="benchDrop" type="number" min="1" max="90" step="any" value="10"></label>
+    </div>
+    <p class="tag" id="benchNote"></p>
     <label class="chk"><input type="checkbox" id="alertEnabled"><span id="alertEnabledLabel"></span></label>
     <div class="row"><button id="alertSave"></button><button class="alt" id="alertRefresh"></button></div>
     <p class="muted" id="alertStatus"></p><div id="alertList"></div>
@@ -259,7 +273,25 @@ table.fit td.n{text-align:right;white-space:nowrap}table.fit th.n{text-align:rig
     <div class="stats" id="simstats"></div>
     <div class="chartwrap"><svg class="chart" id="simchart" viewBox="0 0 640 260" role="img"></svg><div class="tip" id="tip" hidden></div></div>
     <div class="legend" id="simleg"></div>
+    <div class="row"><label class="chk"><input type="checkbox" id="rangeOn"><span id="l_range"></span></label>
+      <label class="fld" style="flex:0 0 150px"><span id="l_vol"></span><input type="number" id="x_vol" min="0" max="60" step="0.5" value="15"></label></div>
+    <p class="tag" id="rangeNote" hidden></p>
     <div class="cards" id="sccards"></div>
+    <details id="hist"><summary id="histt"></summary>
+      <p class="muted" id="histd"></p>
+      <div class="row"><label class="fld" style="flex:1 1 200px"><span id="l_hcat"></span><select id="h_cat">
+        <option value="119063"></option><option value="118968"></option><option value="103734"></option></select></label></div>
+      <div class="err" id="histerr"></div>
+      <div id="histbody" hidden>
+        <div class="stats" id="histstats"></div>
+        <svg class="chart" id="histchart" viewBox="0 0 640 200" role="img"></svg>
+        <div class="legend" id="histleg"></div>
+        <div class="stats" id="histfacts"></div>
+        <p class="muted" id="histbasis"></p>
+        <div class="row"><button class="alt" id="histuse"></button></div>
+        <div class="tag" id="histlabel"></div>
+      </div>
+    </details>
     <details id="adv"><summary id="advt"></summary>
       <p class="muted" id="advd"></p>
       <div class="three">
@@ -268,7 +300,7 @@ table.fit td.n{text-align:right;white-space:nowrap}table.fit th.n{text-align:rig
         <label class="fld"><span id="l_neg"></span><input type="number" id="x_neg" step="0.5"></label>
       </div>
       <label class="sl" style="margin-top:10px"><span id="l_fall"></span><span id="v_fall"></span></label>
-      <input type="range" id="r_fall" min="0" max="60" step="5" value="30" aria-labelledby="l_fall">
+      <input type="range" id="r_fall" min="0" max="90" step="5" value="30" aria-labelledby="l_fall">
       <label class="sl"><span id="l_fallm"></span><span id="v_fallm"></span></label>
       <input type="range" id="r_fallm" min="1" max="24" value="12" aria-labelledby="l_fallm">
       <div class="row" style="margin-top:8px"><button class="alt" id="simreset"></button></div>
@@ -722,7 +754,7 @@ Object.assign(T.en,{
  names:{positive:"Positive",neutral:"Neutral",negative:"Negative",stress:"Stress test"},contrib:"Money you put in",
  ayear:"{r}% a year (assumed)",need:"Needs {a}/month to reach the goal",covers:"Covers {p}% of the goal",
  below:"{a} lower than neutral",fallat:"{p}% fall in month {m}, then {r}% a year",month:"Month {m}",
- advt:"Change the assumptions",advd:"These yearly rates are assumptions for illustration. They are not forecasts and are not yet based on market history. Past performance does not guarantee future results.",
+ advt:"Change the assumptions",advd:"These yearly rates are assumptions for illustration. They are not forecasts. To size them from real market history, open “Look back with real data” below. Past performance does not guarantee future results.",
  l_pos:"Positive % a year",l_neu:"Neutral % a year",l_neg:"Negative % a year",l_fall:"Stress test: sudden fall",l_fallm:"The fall happens in month",
  simreset:"Reset assumptions",simlabel:"Illustration with assumed rates. Not a forecast. Taxes, fees and inflation are left out.",
  explain:"Ask Saathi to explain this graph",explaining:"Saathi is reading the graph…",aigen:"AI-generated explanation of the numbers above. Not investment advice.",
@@ -737,7 +769,7 @@ Object.assign(T.hi,{
  names:{positive:"अच्छा",neutral:"सामान्य",negative:"कमज़ोर",stress:"झटका टेस्ट"},contrib:"आपके डाले पैसे",
  ayear:"{r}% सालाना (माना गया)",need:"लक्ष्य के लिए {a}/माह चाहिए",covers:"लक्ष्य का {p}% पूरा",
  below:"सामान्य से {a} कम",fallat:"महीने {m} में {p}% गिरावट, फिर {r}% सालाना",month:"महीना {m}",
- advt:"मान्यताएँ बदलें",advd:"ये सालाना दरें सिर्फ उदाहरण के लिए मानी गई हैं। ये भविष्यवाणी नहीं हैं और अभी बाजार के इतिहास पर आधारित नहीं हैं। पिछला प्रदर्शन भविष्य की गारंटी नहीं है।",
+ advt:"मान्यताएँ बदलें",advd:"ये सालाना दरें सिर्फ उदाहरण के लिए मानी गई हैं। ये भविष्यवाणी नहीं हैं। इन्हें असली बाजार इतिहास से तय करने के लिए नीचे “असली डेटा से पीछे देखें” खोलें। पिछला प्रदर्शन भविष्य की गारंटी नहीं है।",
  l_pos:"अच्छा % सालाना",l_neu:"सामान्य % सालाना",l_neg:"कमज़ोर % सालाना",l_fall:"झटका टेस्ट: अचानक गिरावट",l_fallm:"गिरावट इस महीने में",
  simreset:"मान्यताएँ रीसेट करें",simlabel:"मानी गई दरों पर एक उदाहरण। यह भविष्यवाणी नहीं है। टैक्स, फीस और महँगाई शामिल नहीं।",
  explain:"साथी से यह ग्राफ समझें",explaining:"साथी ग्राफ पढ़ रहा है…",aigen:"ऊपर के आँकड़ों की AI से लिखी व्याख्या। निवेश सलाह नहीं।",
@@ -770,7 +802,7 @@ function simUpdate(){
   $("simerr").textContent=err||"";
   if(err){simR=null;$("simchart").innerHTML="";$("simstats").innerHTML="";$("sccards").innerHTML="";$("explain").disabled=true;return;}
   simR=S.scenarios(simX);$("explain").disabled=!AI;
-  simRender();
+  bandMaybe();simRender();histMaybe();
 }
 function simRender(){
   if(!simR)return;
@@ -787,7 +819,8 @@ function simRender(){
       if(k!=="stress")h+=`<div>${esc(fmt(t("need"),{a:rsr(s.required_monthly)}))}</div>`;}
     return h+"</div>";}).join("");
   $("simleg").innerHTML=`<span class="key"><i class="dash" style="border-color:var(--con)"></i>${esc(t("contrib"))}</span>`+
-    SKEYS.map(k=>`<span class="key"><i class="${k==="stress"?"dash":""}" style="border-color:${SCOL[k]}"></i>${esc(t("names")[k])}</span>`).join("");
+    SKEYS.map(k=>`<span class="key"><i class="${k==="stress"?"dash":""}" style="border-color:${SCOL[k]}"></i>${esc(t("names")[k])}</span>`).join("")+
+    ($("rangeOn").checked?`<span class="key"><i style="border-color:var(--band);border-width:6px"></i>${esc(t("band"))}</span>`:"");
   drawSim();
 }
 let hoverM=null;
@@ -795,7 +828,8 @@ function drawSim(){
   const svg=$("simchart"),W=Math.round(Math.max(320,Math.min(640,svg.clientWidth||640))),H=W<500?240:260;  // text stays readable on phones
   svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
   const r=simR,N=simX.months,L=58,R=14,Tp=12,B=28,sc=r.scenarios;
-  const all=[...r.contributions,...SKEYS.flatMap(k=>sc[k].values)],top=Math.max(...all)*1.08||1;
+  const band=simBand&&simBand.p90.length===N+1?simBand:null;
+  const all=[...r.contributions,...SKEYS.flatMap(k=>sc[k].values),...(band?band.p90:[])],top=Math.max(...all)*1.08||1;
   const e=10**Math.floor(Math.log10(top/4)),gs=[1,2,2.5,5,10].map(v=>v*e).find(v=>top/v<=5)||e*10;
   const max=Math.ceil(top/gs)*gs;
   const X=m=>L+m*(W-L-R)/N,Y=v=>Tp+(1-v/max)*(H-Tp-B);
@@ -804,6 +838,7 @@ function drawSim(){
   const xs=[1,2,3,6,12,24,60,120].find(s=>N/s<=6)||120;
   for(let m=0;m<=N;m+=xs)g+=`<text x="${X(m).toFixed(1)}" y="${H-8}" text-anchor="middle" font-size="11" style="fill:var(--muted)">${xs>=12?m/12+t("ys"):m+t("ms")}</text>`;
   const pl=(vals,col,dash,w)=>`<polyline points="${vals.map((v,i)=>X(i).toFixed(1)+","+Y(v).toFixed(1)).join(" ")}" fill="none" style="stroke:${col}" stroke-width="${w}" ${dash?'stroke-dasharray="6 4"':""} stroke-linejoin="round"/>`;
+  if(band)g+=`<polygon points="${[...band.p90.map((v,i)=>X(i).toFixed(1)+","+Y(v).toFixed(1)),...band.p10.map((v,i)=>X(i).toFixed(1)+","+Y(v).toFixed(1)).reverse()].join(" ")}" style="fill:var(--band);stroke:none"/>`;
   g+=pl(r.contributions,"var(--con)",true,2);
   ["negative","positive","neutral"].forEach(k=>g+=pl(sc[k].values,SCOL[k],false,k==="neutral"?3:2.2));
   g+=pl(sc.stress.values,SCOL.stress,true,2.2);
@@ -837,6 +872,76 @@ $("simchart").addEventListener("keydown",e=>{if(!simR)return;const N=simX.months
   if(e.key==="ArrowRight"||e.key==="ArrowLeft"){e.preventDefault();showHover(Math.max(0,Math.min(N,(hoverM??-1)+(e.key==="ArrowRight"?1:-1))));}
   if(e.key==="Escape")hideHover();});
 
+/* F4 + F2: real past (separate chart, never touched by assumptions), history-sized assumptions, range band */
+Object.assign(T.en,{l_range:"Show range of outcomes",l_vol:"Volatility % a year",
+ rangeNote:"Shaded band: the middle 80% of {n} simulated paths around the neutral rate, with {v}% yearly volatility. Not a forecast, and not a probability or a guarantee.",
+ band:"Range (middle 80%)",histt:"Look back with real data",
+ histd:"Your same amounts, invested over the last months of real NAVs. Changing the assumptions above never changes this.",
+ l_hcat:"Market category",hcat:{"119063":"Broad index fund","118968":"Balanced / hybrid","103734":"Low-volatility"},
+ hpaid:"You would have paid",hval:"Worth at the end",hpl:"Gain or loss",hreal:"Actual past (real NAVs)",
+ hvol:"Volatility (yearly)",hmed:"Typical {w}-month return",hspread:"Middle half of {w}-month returns",hdd:"Deepest fall",
+ hddv:"{p}% ({a} to {b})",hrec:"recovered {d}",hnorec:"not yet recovered",hyrs:"{y} years of data, up to {d}",
+ histuse:"Use history as my assumptions",histused:"Assumptions now sized from real history.",
+ histlabel:"Replay of real past data. Not a forecast. Past performance does not guarantee future results. Source: {s}, NAVs update once per business day."});
+Object.assign(T.hi,{l_range:"नतीजों की रेंज दिखाएँ",l_vol:"सालाना उतार-चढ़ाव %",
+ rangeNote:"छायांकित पट्टी: सामान्य दर के आसपास {n} नकली रास्तों में से बीच के 80%, {v}% सालाना उतार-चढ़ाव के साथ। यह भविष्यवाणी, संभावना या गारंटी नहीं है।",
+ band:"रेंज (बीच के 80%)",histt:"असली डेटा से पीछे देखें",
+ histd:"यही रकम, असली NAV के पिछले महीनों में लगाई जाती तो। ऊपर की मान्यताएँ बदलने से यह कभी नहीं बदलता।",
+ l_hcat:"बाजार श्रेणी",hcat:{"119063":"ब्रॉड इंडेक्स फंड","118968":"बैलेंस्ड / हाइब्रिड","103734":"कम उतार-चढ़ाव"},
+ hpaid:"आप इतना लगाते",hval:"आखिर में मूल्य",hpl:"फायदा या नुकसान",hreal:"असली अतीत (असली NAV)",
+ hvol:"उतार-चढ़ाव (सालाना)",hmed:"आम {w}-महीने का रिटर्न",hspread:"{w}-महीने के रिटर्न का बीच का आधा हिस्सा",hdd:"सबसे गहरी गिरावट",
+ hddv:"{p}% ({a} से {b})",hrec:"{d} तक वापस",hnorec:"अभी वापस नहीं",hyrs:"{y} साल का डेटा, {d} तक",
+ histuse:"इतिहास को मेरी मान्यता बनाएँ",histused:"मान्यताएँ अब असली इतिहास से तय हैं।",
+ histlabel:"असली पिछले डेटा का रीप्ले। यह भविष्यवाणी नहीं है। पिछला प्रदर्शन भविष्य की गारंटी नहीं है। स्रोत: {s}, NAV हर कारोबारी दिन एक बार बदलता है।"});
+let histR=null,histKey="",histSeq=0,histTm,simBand=null,bandKey="",bandSeq=0,bandTm;
+const amtKey=()=>simX?[simX.initial,simX.monthly_sip,simX.months].join("|"):"";
+function histLabels(){["histt","histd","l_hcat","histuse","l_range","l_vol"].forEach(k=>$(k).textContent=t(k));
+  [...$("h_cat").options].forEach(o=>o.textContent=t("hcat")[o.value]);if(histR)histRender();}
+function histMaybe(){
+  if(!$("hist").open||!simR)return;const key=amtKey()+"|"+$("h_cat").value;if(key===histKey)return;   // rates are NOT in the key
+  clearTimeout(histTm);histTm=setTimeout(async()=>{const seq=++histSeq;histKey=key;$("histerr").textContent="…";
+    try{const j=await post("/api/simulator/history",{initial:simX.initial,monthly_sip:simX.monthly_sip,period:"custom",months:simX.months,scheme_code:$("h_cat").value});
+      if(seq!==histSeq)return;histR=j;$("histerr").textContent="";histRender();}
+    catch(e){if(seq!==histSeq)return;histR=null;histKey="";$("histbody").hidden=true;$("histerr").textContent="⚠ "+e.message;}},300);
+}
+function histRender(){
+  const h=histR,p=h.past,st=h.stats,cls=v=>v>=0?"gain":"loss",dd=st.max_drawdown;$("histbody").hidden=false;
+  $("histstats").innerHTML=[[t("hpaid"),rsr(p.total_invested),""],[t("hval"),rsr(p.final_value),""],
+    [t("hpl"),rsr(p.profit)+` (${p.return_pct>=0?"+":""}${p.return_pct}%)`,cls(p.profit)]]
+    .map(([k,v,c])=>`<div class="stat"><span>${esc(k)}</span><strong class="${c}">${esc(v)}</strong></div>`).join("");
+  const w=st.window_months;
+  $("histfacts").innerHTML=[[fmt(t("hmed"),{w}),st.rolling_pct.median+"%"],[fmt(t("hspread"),{w}),st.rolling_pct.p25+"% – "+st.rolling_pct.p75+"%"],
+    [t("hvol"),st.volatility_pct+"%"],[t("hdd"),fmt(t("hddv"),{p:dd.pct,a:dd.peak_date,b:dd.trough_date})+", "+(dd.recovered_date?fmt(t("hrec"),{d:dd.recovered_date}):t("hnorec"))]]
+    .map(([k,v])=>`<div class="stat"><span>${esc(k)}</span><strong style="font-size:1rem">${esc(v)}</strong></div>`).join("");
+  $("histbasis").textContent=fmt(t("hyrs"),{y:st.years,d:st.last_date})+". "+h.suggested.basis;
+  $("histlabel").textContent=fmt(t("histlabel"),{s:h.source});
+  $("histleg").innerHTML=`<span class="key"><i class="dash" style="border-color:var(--con)"></i>${esc(t("contrib"))}</span><span class="key"><i style="border-color:var(--hist)"></i>${esc(t("hreal"))}</span>`;
+  const svg=$("histchart"),W=Math.round(Math.max(320,Math.min(640,svg.clientWidth||640))),H=200,L=58,R=14,Tp=10,B=26,N=p.months;
+  svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+  const top=Math.max(...p.values,...p.contributions)*1.08||1,e=10**Math.floor(Math.log10(top/4)),gs=[1,2,2.5,5,10].map(v=>v*e).find(v=>top/v<=5)||e*10,max=Math.ceil(top/gs)*gs;
+  const X=m=>L+m*(W-L-R)/N,Y=v=>Tp+(1-v/max)*(H-Tp-B);let g="";
+  for(let v=0;v<=max+1e-9;v+=gs)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" style="stroke:var(--line)"/><text x="${L-6}" y="${(Y(v)+4).toFixed(1)}" text-anchor="end" font-size="11" style="fill:var(--muted)">${rsC(v)}</text>`;
+  g+=`<text x="${L}" y="${H-7}" font-size="11" style="fill:var(--muted)">${esc(p.start_date)}</text><text x="${W-R}" y="${H-7}" text-anchor="end" font-size="11" style="fill:var(--muted)">${esc(p.end_date)}</text>`;
+  const pl=(vals,col,dash,wd)=>`<polyline points="${vals.map((v,i)=>X(i).toFixed(1)+","+Y(v).toFixed(1)).join(" ")}" fill="none" style="stroke:${col}" stroke-width="${wd}" ${dash?'stroke-dasharray="6 4"':""} stroke-linejoin="round"/>`;
+  g+=pl(p.contributions,"var(--con)",true,2)+pl(p.values,"var(--hist)",false,3);
+  svg.innerHTML=g;svg.setAttribute("aria-label",t("hreal")+": "+rsr(p.final_value));
+}
+histLabels();$("hist").addEventListener("toggle",histMaybe);$("h_cat").onchange=histMaybe;
+$("histuse").onclick=()=>{if(!histR)return;const sg=histR.suggested;
+  $("x_pos").value=sg.rates.positive;$("x_neu").value=sg.rates.neutral;$("x_neg").value=sg.rates.negative;
+  $("r_fall").value=Math.min(+$("r_fall").max,sg.fall_pct);$("x_vol").value=Math.round(sg.volatility_pct*2)/2;$("adv").open=true;
+  simUpdate();$("histerr").textContent="";$("histbasis").textContent=t("histused")+" "+sg.basis;};
+function bandMaybe(){
+  $("rangeNote").hidden=!$("rangeOn").checked;
+  if(!$("rangeOn").checked||!simR){simBand=null;bandKey="";return;}
+  const vol=+$("x_vol").value,key=amtKey()+"|"+simX.rates.neutral+"|"+vol;if(key===bandKey&&simBand)return;
+  if(key!==bandKey)simBand=null;bandKey=key;
+  clearTimeout(bandTm);bandTm=setTimeout(async()=>{const seq=++bandSeq;
+    try{const j=await post("/api/simulator/range",{initial:simX.initial,monthly_sip:simX.monthly_sip,period:"custom",months:simX.months,annual_rate_pct:simX.rates.neutral,volatility_pct:vol});
+      if(seq!==bandSeq||key!==bandKey)return;simBand=j;$("rangeNote").textContent=fmt(t("rangeNote"),{n:j.assumptions.runs,v:j.assumptions.volatility_pct});drawSim();}
+    catch(e){if(seq===bandSeq){simBand=null;$("rangeNote").textContent="⚠ "+e.message;}}},250);
+}
+$("rangeOn").onchange=()=>{bandMaybe();simR&&simRender();};$("x_vol").addEventListener("input",()=>{bandMaybe();simR&&drawSim();});
 function simDefaults(){$("x_pos").value=S.DEFAULT_RATES.positive;$("x_neu").value=S.DEFAULT_RATES.neutral;$("x_neg").value=S.DEFAULT_RATES.negative;
   $("r_fall").value=S.DEFAULT_FALL_PCT;fallTouched=false;}
 function simLabels(){
@@ -846,7 +951,7 @@ function simLabels(){
   $("chips").querySelectorAll("button").forEach(b=>b.onclick=()=>{$("r_dur").value=b.dataset.m;simUpdate();});
   simUpdate();
 }
-const _labels=labels;labels=function(){_labels();simLabels();};
+const _labels=labels;labels=function(){_labels();histLabels();simLabels();};
 const _banner=banner;banner=function(){_banner();$("explain").disabled=!AI||!simR;};
 ["x_lump","x_goal","x_pos","x_neu","x_neg","r_dur","r_fall"].forEach(id=>$(id).addEventListener("input",simUpdate));
 $("x_sip").addEventListener("input",()=>{const v=+$("x_sip").value;if(v>=100&&v<=25000)$("r_sip").value=v;simUpdate();});
@@ -1145,7 +1250,10 @@ const _renderGoals=renderGoals;renderGoals=function(){_renderGoals();fillGoalSel
 
 /* ---------- F8 */
 function mAllowed(){const ok=AI&&$("mcons").checked;$("mgo").disabled=!ok;$("wgo").disabled=!ok;}
-$("mcons").onchange=mAllowed;
+$("mcons").onchange=()=>{mAllowed();if(!$("mcons").checked)forget(()=>{["mout","wout","merr","werr"].forEach(i=>$(i).innerHTML="");});};
+/* One-tap consent withdrawal: unticking forgets the statement on the server at once (no pop-up, no re-asking) */
+function forget(after){fetch("/api/consent/withdraw",{method:"POST"}).catch(()=>{}).finally(after);}
+$("consent").addEventListener("change",()=>{if(!$("consent").checked)forget(()=>reset());});
 $("mgo").onclick=async()=>{
   $("mgo").disabled=true;$("merr").textContent="";$("mout").innerHTML=`<p class="muted">${esc(t("mworking"))}</p>`;
   try{MIR=await post("/api/mirror",{consent:true,lang,goal_id:$("mgoal").value||null});MIR.goal_id=$("mgoal").value||null;mTrim=25;mFx=MIR.goal_effect;mRender();}
@@ -1215,16 +1323,40 @@ $("file").onchange=e=>{if(e.target.files[0])analyze(e.target.files[0]);};
 spendLabels();
 
 /* ---------- F13/F14 market and goal alerts */
+Object.assign(T.en,{benchEnabledLabel:"Alert me when the market falls",benchDropLabel:"Market fall from its 30-day high (%)",
+ benchNote:"Market = the real NAV of a Nifty 50 index fund, used as the benchmark. It updates once per business day.",
+ alertType:{nav_fall:"Fall in your category",benchmark_fall:"Market fall",value_threshold:"Value below your limit",new_data:"New NAV data"}});
+Object.assign(T.hi,{benchEnabledLabel:"बाजार गिरने पर मुझे बताएँ",benchDropLabel:"30 दिन के ऊँचे स्तर से बाजार की गिरावट (%)",
+ benchNote:"बाजार = Nifty 50 इंडेक्स फंड का असली NAV, जिसे बेंचमार्क माना गया है। यह हर कारोबारी दिन एक बार अपडेट होता है।",
+ alertType:{nav_fall:"आपकी श्रेणी में गिरावट",benchmark_fall:"बाजार में गिरावट",value_threshold:"मूल्य आपकी सीमा से नीचे",new_data:"नया NAV डेटा"}});
+Object.assign(T.en,{alertRedeem:"I want to redeem",coolFromAlert:"The market fell {p}%. Your own change in rupees appears once your ladder is set up."});
+Object.assign(T.hi,{alertRedeem:"मैं पैसे निकालना चाहता/चाहती हूँ",coolFromAlert:"बाजार {p}% गिरा। आपका अपना रुपयों में बदलाव सीढ़ी बनने के बाद दिखेगा।"});
+/* A fall alert's "I want to redeem" opens the same cooling-off screen as the panic guard. With a ladder, the guard
+   computes the user's own loss and writes the calm message; without one, the alert's verified, AI-checked text is shown. */
+async function redeemFromAlert(pct,msg){
+  if(plan&&profile){$("dip").value=Math.max(+$("dip").min,Math.min(+$("dip").max,Math.round(pct)));$("dip").dispatchEvent(new Event("input"));
+    $("redeem").checked=true;try{await sim();}catch(e){$("alertStatus").textContent="⚠ "+e.message;}
+    if(!$("cooling").hidden)return;}
+  $("coolLoss").textContent=fmt(t("coolFromAlert"),{p:Math.round(pct*100)/100});$("coolMessage").textContent=msg||"";
+  const keepLine=timeReplay&&timeReplay.lines.find(line=>line.name==="Keep investing");
+  $("coolReplay").textContent=keepLine?`${timeReplay.label} ${keepLine.name}: ${rs(keepLine.final_value)}.`:t("coolNoReplay");
+  $("coolAction").textContent="";$("cooling").hidden=false;$("coolContinue").focus();
+}
+function benchLabels(){["benchEnabledLabel","benchDropLabel","benchNote"].forEach(k=>$(k).textContent=t(k));}
+benchLabels();{const _l=labels;labels=function(){_l();benchLabels();};}
 function renderAlerts(data){
   const prefs=data.preferences||{};
   $("alertEnabled").checked=!!prefs.enabled;
-  $("alertCategory").value=prefs.scheme_code||"118834";
+  $("alertCategory").value=prefs.scheme_code||"119063";
   $("alertDrop").value=prefs.drop_pct||5;
   $("alertUnits").value=prefs.units||"";
   $("alertValue").value=prefs.value_threshold||"";
+  $("benchEnabled").checked=!!prefs.benchmark_enabled;$("benchDrop").value=prefs.benchmark_drop_pct||10;
   $("alertStatus").textContent=data.error||data.benchmark_status||"";
+  setTimeout(()=>$("alertList").querySelectorAll("button[data-redeem]").forEach(b=>b.onclick=()=>redeemFromAlert(+b.dataset.redeem,b.dataset.msg)),0);
   $("alertList").innerHTML=(data.alerts||[]).map(a=>
-    `<div class="warnbox"><strong>${esc(a.type.replace(/_/g," "))}</strong><p>${esc(a.explanation||"")}</p></div>`).join("")||
+    `<div class="warnbox"><strong>${esc(t("alertType")[a.type]||a.type.replace(/_/g," "))}</strong><p>${esc(a.explanation||"")}</p>`+
+    (a.change_pct<0?`<button class="alt" data-redeem="${Math.abs(a.change_pct)}" data-msg="${esc(a.explanation||"")}">${esc(t("alertRedeem"))}</button>`:"")+`</div>`).join("")||
     (!data.error?`<p class="muted">${lang==="hi"?"अभी कोई नया अलर्ट नहीं।":"No new alerts right now."}</p>`:"");
 }
 async function checkAlerts(){
@@ -1241,7 +1373,8 @@ $("alertSave").onclick=async()=>{
     const j=await post("/api/alerts/preferences",{
       enabled:$("alertEnabled").checked,scheme_code:$("alertCategory").value,
       drop_pct:$("alertDrop").value,units:$("alertUnits").value||null,
-      value_threshold:$("alertValue").value||null,cooldown_hours:24
+      value_threshold:$("alertValue").value||null,cooldown_hours:24,
+      benchmark_enabled:$("benchEnabled").checked,benchmark_drop_pct:$("benchDrop").value||10,benchmark_window_days:30
     });
     $("alertStatus").textContent=lang==="hi"?"सेटिंग सेव हुई।":"Preferences saved.";
     await checkAlerts();
@@ -1265,6 +1398,23 @@ $("coolContinue").onclick=()=>{
   $("coolAction").textContent=lang==="hi"
     ?"आपका निर्णय है। यह डेमो रिडेम्पशन नहीं करता।":"Your decision. This demo does not perform a redemption.";
 };
+
+/* ---------- Section 6: navigation and a disclaimer on every screen */
+Object.assign(T.en,{nav:[["s1","Overview"],["s6","Investment simulator"],["s7","My goals"],["s8","Spending mirror"],["market","Market insights"],["alerts","Alerts"],["timeMachine","Time Machine"],["s9","Saathi Sunday"]],
+ sdisc:"AI-generated, not investment advice. Figures are computed by code; projections are illustrations, not forecasts."});
+Object.assign(T.hi,{nav:[["s1","ओवरव्यू"],["s6","निवेश सिम्युलेटर"],["s7","मेरे लक्ष्य"],["s8","खर्च का आईना"],["market","बाजार जानकारी"],["alerts","अलर्ट"],["timeMachine","टाइम मशीन"],["s9","साथी संडे"]],
+ sdisc:"AI से लिखा गया, निवेश सलाह नहीं। आँकड़े कोड ने निकाले हैं; अनुमान सिर्फ उदाहरण हैं, भविष्यवाणी नहीं।"});
+function navLabels(){
+  $("topnav").innerHTML=t("nav").map(([id,name])=>`<a href="#${id}" data-id="${id}">${esc(name)}</a>`).join("");
+  document.querySelectorAll("main > section").forEach(sec=>{let d=sec.querySelector(":scope > .sdisc");
+    if(!d){d=document.createElement("p");d.className="sdisc";sec.appendChild(d);}d.textContent=t("sdisc");});
+}
+navLabels();{const _l=labels;labels=function(){_l();navLabels();};}
+if("IntersectionObserver" in window){const seen=new Map();
+  const io=new IntersectionObserver(es=>{es.forEach(e=>seen.set(e.target.id,e.isIntersecting?e.intersectionRatio:0));
+    let best=null,r=0;seen.forEach((v,k)=>{if(v>r){r=v;best=k;}});
+    document.querySelectorAll("#topnav a").forEach(a=>a.setAttribute("aria-current",a.dataset.id===best));},{threshold:[0,.25,.5,.75,1]});
+  T.en.nav.forEach(([id])=>$(id)&&io.observe($(id)));}
 </script>
 </body>
 </html>

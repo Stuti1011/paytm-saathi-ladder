@@ -23,10 +23,14 @@ CATEGORIES = (
 )
 
 # Only category labels are exposed. Scheme names and provider fund names are not.
+# Each code is a Direct Plan GROWTH option (checked against MFAPI's scheme category, 2026-12-20):
+# 103734 = a liquid fund, 118968 = a balanced-advantage (dynamic asset allocation) hybrid fund,
+# 119063 = a Nifty 50 index fund. Never use IDCW/dividend plans: their NAV drops at each payout, which
+# would show up as fake losses in replays, drawdowns and alerts.
 SCHEME_CATEGORIES = {
-    "119551": "Low-volatility",
-    "120503": "Balanced / hybrid",
-    "118834": "Broad index fund",
+    "103734": "Low-volatility",
+    "118968": "Balanced / hybrid",
+    "119063": "Broad index fund",
 }
 
 ROOT = Path(__file__).resolve().parent
