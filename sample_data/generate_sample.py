@@ -27,6 +27,16 @@ FOOD = ["UPI/{r}/SWIGGY/okicici", "UPI/{r}/ZOMATO ONLINE ORDER/ybl", "UPI/{r}/SW
 TRANSPORT = ["UPI/{r}/UBER INDIA SYSTEMS/okhdfcbank", "POS IOCL PETROL PUMP 40021", "UPI/{r}/OLA CABS/ybl"]
 FRIEND = ["IMPS/P2A/{r}/RAHUL SHARMA", "UPI/{r}/AMIT KUMAR/ybl", "UPI/{r}/PRIYA S/okaxis"]
 SHOP = ["UPI/{r}/AMAZON PAY INDIA/apl", "UPI/{r}/FLIPKART INTERNET/ybl", "UPI/{r}/MYNTRA DESIGNS/okaxis"]
+# F8 Spending Mirror: lifestyle spending in messy English, Hindi and mixed text. Drawn from a SEPARATE random
+# stream so every row above stays exactly as before (only the running balance changes).
+life = random.Random(11)
+DINING = ["POS 4829XXXX1123 BARBEQUE NATION", "UPI/{r}/HALDIRAMS RESTAURANT/ybl", "UPI/{r}/शर्मा ढाबा/okicici",
+          "UPI/{r}/CAFE COFFEE DAY/okaxis", "UPI/{r}/SOCIAL BAR AND KITCHEN/okhdfcbank"]
+LUXURY = ["POS 5521XXXX8812 TITAN WATCHES PHOENIX MALL", "UPI/{r}/TANISHQ JEWELLERS/okhdfcbank",
+          "UPI/{r}/मल्होत्रा ज्वैलर्स/ybl", "UPI/{r}/HIDESIGN HANDBAGS/okaxis"]
+VEHICLE = ["UPI/{r}/ROYAL ENFIELD ACCESSORIES/okaxis", "UPI/{r}/CAR DETAILING STUDIO/ybl", "UPI/{r}/गाड़ी एक्सेसरीज़ शॉप/okicici"]
+SPEC = ["UPI/{r}/DREAM11 FANTASY/okaxis", "UPI/{r}/RUMMYCIRCLE ADD CASH/ybl", "UPI/{r}/WAZIRX CRYPTO DEPOSIT/okicici"]
+GADGET_DAY = {date(2026, 10, 18): ("UPI/{r}/CROMA RETAIL/okhdfcbank", 12999)}
 
 while d <= end:
     m = MON[d.month]
@@ -42,6 +52,13 @@ while d <= end:
     if d.weekday() == 5:       add(d, random.choice(TRANSPORT).format(r=ref()), -round(random.uniform(600, 1100), 0))
     if random.random() < 0.09: add(d, random.choice(FRIEND).format(r=ref()), -round(random.uniform(500, 1800), 0))
     if random.random() < 0.05: add(d, random.choice(SHOP).format(r=ref()), -round(random.uniform(1200, 3200), 0))
+    lref = lambda: str(life.randint(440000000000, 449999999999))
+    if d.weekday() >= 5 and life.random() < 0.45:   # mostly weekend dining out
+        add(d, life.choice(DINING).format(r=lref()), -round(life.uniform(600, 1500), 0))
+    if d.day == 20:  add(d, life.choice(LUXURY).format(r=lref()), -round(life.uniform(2500, 6500), 0))
+    if d.day == 25:  add(d, life.choice(VEHICLE).format(r=lref()), -round(life.uniform(800, 2500), 0))
+    if life.random() < 0.05: add(d, life.choice(SPEC).format(r=lref()), -round(life.uniform(300, 1200), 0))
+    if d in GADGET_DAY: add(d, GADGET_DAY[d][0].format(r=lref()), -GADGET_DAY[d][1])
     d += timedelta(days=1)
 
 # A synthetic maturity credit for the FD-maturity trigger.
