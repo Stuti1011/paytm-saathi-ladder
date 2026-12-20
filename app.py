@@ -26,6 +26,10 @@ from collections import defaultdict
 from datetime import date, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 
+from market_data import MarketDataError, get_market_data
+from scenario_engine import calculate_decision, practice_sip, replay_sip
+from signals import clamp_comfort, extract_signals
+
 from flask import Flask, jsonify, request, send_from_directory
 
 import goal_tracker as goals
@@ -129,7 +133,7 @@ def _num(v, default):
 # ------------------------------------------------------------------ 1. AI reads the transactions
 CATS = ["salary", "other_income", "rent", "emi", "utilities", "telecom", "groceries", "food_delivery",
         "transport", "shopping", "entertainment", "health", "education", "transfer", "investment",
-        "cash", "other",
+        "cash", "fd_maturity", "gold", "other",
         "luxury_goods", "vehicle", "dining_out", "gadgets", "speculative_transfer"]   # F8 finer categories
 ESSENTIAL = {"rent", "emi", "utilities", "telecom", "groceries", "transport", "health", "education"}
 CLASSIFY_SYSTEM = (
@@ -138,6 +142,7 @@ CLASSIFY_SYSTEM = (
     'same order: {"i": <index>, "cat": <one of: ' + ", ".join(CATS) + '>, "label": <clean name, max 3 words, '
     "identical for the same merchant or bill every month>}. Salary credits = salary. Rent = rent. Loan EMI or "
     "ACH debit = emi. Electricity, water, gas, broadband, DTH = utilities. Mobile recharge = telecom. "
+    "FD maturity, fixed-deposit closure/credit or FD maturity credit = fd_maturity. "
     "Person-to-person transfers = transfer. Restaurants, cafes, dhabas, bars = dining_out (food delivery apps "
     "stay food_delivery). Watches, jewellery, handbags, designer brands = luxury_goods. Buying, upgrading or "
     "accessorising a car or bike = vehicle (fuel stays transport, a loan EMI stays emi). Phones, laptops and "
@@ -297,14 +302,75 @@ def analyze():
     return jsonify({"analysis": a, "message": explain_analysis(a, lang), "mode": "ai"})
 
 
+def fd_maturity_split(rows, cls, reference_date=None):
+    """Code computes the maturity split; the caller decides whether to show it."""
+    latest = reference_date or rows[-1]["date"]
+    cutoff = latest - timedelta(days=30)
+    maturity = 0.0
+    maturity_date = None
+    for r in rows:
+        info = cls.get(r["desc"], {"cat": "other", "label": r["desc"][:30]})
+        if r["amount"] > 0 and info["cat"] == "fd_maturity" and cutoff <= r["date"] <= latest:
+            maturity += r["amount"]
+            maturity_date = r["date"]
+    if maturity <= 0:
+        return None
+
+    try:
+        analysis = analyze_rows(rows, cls)
+        surplus = float(analysis["surplus"])
+        ceiling = surplus * 0.30
+    except ValueError:
+        surplus = 0.0
+        ceiling = 0.0
+
+    rung1 = min(maturity * 0.10, ceiling, 10000.0)
+    rung1 = int(rung1 // 100 * 100)   # round DOWN to Rs 100 so it never exceeds the ceiling
+    rung1 = max(0, min(rung1, int(maturity)))
+    return {
+        "maturity_amount": round(maturity),
+        "maturity_date": maturity_date.isoformat(),
+        "rung1_amount": rung1,
+        "fd_amount": round(maturity - rung1),
+        "monthly_surplus": round(surplus),
+        "safe_ceiling": round(ceiling),
+    }
+
+
+@app.post("/api/moment")
+def moment():
+    d = request.get_json(force=True)
+    lang = d.get("lang", "en")
+    if d.get("consent") is not True:
+        return jsonify({"consent": False, "detected": False, "message": None, "mode": "none"})
+
+    try:
+        rows = parse_csv(open(SAMPLE, encoding="utf-8").read())
+    except Exception as e:
+        return jsonify({"error": f"Could not read the statement: {e}"}), 400
+
+    cls = classify_transactions([r["desc"] for r in rows])
+    split = fd_maturity_split(rows, cls)
+    if not split:
+        return jsonify({"consent": True, "detected": False, "message": None, "mode": "none"})
+
+    offer = ai_text(
+        f"You are Saathi. Reply in {LANG_NAME.get(lang, 'English')}, 2 short sentences. "
+        "Use only the computed maturity, FD and Rung 1 amounts below. Do not promise returns.",
+        json.dumps(split, ensure_ascii=False),
+        200,
+    )
+    return jsonify({"consent": True, "detected": True, "mode": "ai",
+                    "offer": offer, "split": split,
+                    "label": "Your FD matured. What next?"})
+
+
 # ------------------------------------------------------------------ 2. chat (AI required)
 CHAT_SYSTEM = """You are Saathi, a friendly money guide inside the Paytm app for people who only used
 FDs, gold and savings and fear markets. Reply in {lang} (the user may write Hindi, English or Hinglish),
 1-3 short, simple sentences.
 We ALREADY know from the user's consented transactions: {facts}. Never ask for those again.
-Ask only what data cannot tell, ONE question per turn:
- - how they would react if Rs 10,000 showed as Rs 9,200 next week
- - what the money is for and in how many years they need it
+Ask only ONE question: what the money is for and in how many years they need it.
 Never name funds, never promise returns, never say buy or sell.
 {force}When you have both answers, end with one final line, exactly:
 PROFILE_JSON: {{"comfort": <1-5, 1=very fearful, 5=comfortable>, "goal": "<short text>", "goal_years": <number>}}"""
@@ -533,6 +599,167 @@ app.register_blueprint(spend.make_blueprint(types.SimpleNamespace(
 @app.get("/api/status")
 def status():
     return jsonify({"ai": client is not None, "model": MODEL})
+
+
+@app.route("/api/market-data", methods=["GET", "POST"])
+@app.route("/api/market", methods=["GET", "POST"])
+def market_data():
+    if request.method == "POST":
+        d = request.get_json(silent=True) or {}
+        raw_codes = d.get("scheme_codes") or d.get("codes")
+    else:
+        raw_codes = request.args.get("codes")
+    codes = None
+    if isinstance(raw_codes, str):
+        codes = [code.strip() for code in raw_codes.split(",") if code.strip()]
+    elif isinstance(raw_codes, list):
+        codes = [str(code).strip() for code in raw_codes if str(code).strip()]
+    try:
+        return jsonify(get_market_data(codes=codes))
+    except MarketDataError as e:
+        return jsonify({"error": str(e), "ai_unavailable": False}), 503
+
+
+@app.post("/api/simulate")
+def simulate():
+    d = request.get_json(force=True)
+    lang = d.get("lang", "en")
+    try:
+        result = replay_sip(
+            d.get("sip_amount", d.get("sip", 500)),
+            d.get("start_date"),
+            d.get("scenario", "covid_2020"),
+        )
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+
+    computed = {
+        "sip": result["sip_amount"],
+        "dip_date": result["dip_date"],
+        "lines": [
+            {"name": line["name"], "contributed": line["contributed"],
+             "final_value": line["final_value"], "profit_loss": line["profit_loss"],
+             "max_drawdown_pct": line["max_drawdown_pct"]}
+            for line in result["lines"]
+        ],
+    }
+    story = ai_text(
+        f"You are Saathi. Reply in {LANG_NAME.get(lang, 'English')}, exactly 3 short sentences. "
+        "Use only the computed rupee values given below. Do not promise returns or name funds.",
+        json.dumps(computed, ensure_ascii=False),
+        300,
+    )
+    result["story"] = story
+    result["mode"] = "ai"
+    return jsonify(result)
+
+
+@app.post("/api/decision")
+def decision():
+    d = request.get_json(force=True)
+    lang = d.get("lang", "en")
+    try:
+        result = calculate_decision(
+            d.get("sip_amount", d.get("sip", 500)),
+            d.get("start_date"),
+            d.get("scenario", "covid_2020"),
+            d.get("choice"),
+        )
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+
+    outcome = result["outcome"]
+    reaction = ai_text(
+        f"You are Saathi. Reply in {LANG_NAME.get(lang, 'English')}, exactly 2 kind short sentences. "
+        "Use only the computed rupee values given below. Do not blame, promise returns, or name funds.",
+        json.dumps({
+            "choice": result["choice"],
+            "dip_date": result["dip_date"],
+            "contributed": outcome["contributed"],
+            "final_value": outcome["final_value"],
+            "profit_loss": outcome["profit_loss"],
+            "all_outcomes": [
+                {"name": line["name"], "final_value": line["final_value"]}
+                for line in result["all_outcomes"]
+            ],
+        }, ensure_ascii=False),
+        200,
+    )
+    result["reaction"] = reaction
+    result["mode"] = "ai"
+    return jsonify(result)
+
+
+@app.post("/api/practice")
+def practice():
+    d = request.get_json(force=True)
+    lang = d.get("lang", "en")
+    try:
+        result = practice_sip(
+            d.get("sip_amount", d.get("sip", 500)),
+            d.get("decisions", []),
+            d.get("scenario", "covid_2020"),
+            d.get("start_date"),
+        )
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+
+    summary = ai_text(
+        f"You are Saathi. Reply in {LANG_NAME.get(lang, 'English')}, 2 short encouraging sentences. "
+        "Use only the computed calm score and streak below. Do not promise returns or name funds.",
+        json.dumps({
+            "completed": result["completed"],
+            "calm_score": result["calm_score"],
+            "calm_streak": result["calm_streak"],
+            "rung1_unlocked": result["rung1_unlocked"],
+        }, ensure_ascii=False),
+        200,
+    )
+    result["summary"] = summary
+    result["mode"] = "ai"
+    return jsonify(result)
+
+
+@app.post("/api/signals")
+def signals():
+    d = request.get_json(force=True)
+    lang = d.get("lang", "en")
+    try:
+        rows = parse_csv(open(SAMPLE, encoding="utf-8").read())
+    except Exception as e:
+        return jsonify({"error": f"Could not build the behaviour profile: {e}"}), 400
+    cls = classify_transactions([r["desc"] for r in rows])
+    try:
+        analysis = analyze_rows(rows, cls)
+    except ValueError as e:
+        return jsonify({"error": f"Could not build the behaviour profile: {e}"}), 400
+
+    evidence = extract_signals(rows, cls, analysis, d.get("signals", {}))
+    text = ai_text(
+        f"You are Saathi. Reply in {LANG_NAME.get(lang, 'English')}, 2 short evidence lines, "
+        "then JSON only on a final line: PROFILE_SCORE: {{\"comfort\": <1-5>, \"evidence\": [<two short lines>]}}. "
+        "Use only the evidence supplied. Do not invent behaviour, promise returns, or name funds.",
+        json.dumps({"evidence": evidence}, ensure_ascii=False),
+        200,
+    )
+    match = re.search(r"PROFILE_SCORE:\s*(\{.*\})", text, re.S)
+    if not match:
+        raise AIUnavailable("the AI did not return a behaviour score")
+    try:
+        payload = json.loads(match.group(1))
+        score = clamp_comfort(payload.get("comfort"))
+        ai_evidence = payload.get("evidence")
+        if not isinstance(ai_evidence, list):
+            ai_evidence = evidence
+        safe_evidence = [str(line)[:120] for line in ai_evidence[:2] if str(line) in evidence]
+    except (json.JSONDecodeError, TypeError, AttributeError):
+        raise AIUnavailable("the AI's behaviour score was invalid")
+    if len(safe_evidence) < 2:
+        safe_evidence = evidence[:2]
+    profile = clean_profile({"comfort": score, "goal": d.get("goal", "savings goal"),
+                             "goal_years": d.get("goal_years", 5)})
+    profile["comfort"] = score
+    return jsonify({"profile": profile, "comfort": score, "evidence": safe_evidence, "mode": "ai"})
 
 
 @app.get("/")

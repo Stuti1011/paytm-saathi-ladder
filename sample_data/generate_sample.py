@@ -61,6 +61,9 @@ while d <= end:
     if d in GADGET_DAY: add(d, GADGET_DAY[d][0].format(r=lref()), -GADGET_DAY[d][1])
     d += timedelta(days=1)
 
+# A synthetic maturity credit for the FD-maturity trigger.
+add(date(2026, 11, 28), "NEFT-FD MATURITY CREDIT-REF123456", 100000)
+
 with open("sample_data/transactions.csv", "w", newline="", encoding="utf-8") as f:
     w = csv.writer(f); w.writerow(["date", "description", "amount", "balance"]); w.writerows(rows)
 print(len(rows), "rows; final balance", rows[-1][3])
