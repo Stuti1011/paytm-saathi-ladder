@@ -239,53 +239,60 @@ An AI money coach inside Paytm that helps a nervous first-time investor take a s
 
 **Files:** `scenario_engine.py`, route in `app.py`, `static/index.html`
 
-- [x] `POST /api/practice`: a paper SIP over a replayed 6-month window. Record the user's decision at each dip.
-- [x] Code scores calmness (held versus sold). Rung 1 unlocks only after the practice.
+- [x] `POST /api/practice`: a paper SIP over a replayed 6-month window. Record one user choice per monthly NAV decline.
+- [x] Code scores calmness (Hold 100, Pause 50, Sell 0). Rung 1 requires a completed score of at least 80.
 - [x] AI writes a short encouraging summary from the computed score.
-- [x] UI: a "Calm streak" counter and a badge when Rung 1 unlocks.
-- [x] Tests: unlock logic, no AI means stop.
+- [x] UI: a step-by-step dip choice, calm-streak counter and Rung 1 badge.
+- [x] `/api/plan` enforces the practice unlock for this single-user, in-memory prototype.
+- [x] Tests: sequential choices, unlock enforcement, invalid inputs, no AI means stop.
 
 ### F13. Market Alerts
 
 **New file:** `market_alerts.py`
 
-- [ ] Triggers: significant fall in the chosen benchmark, significant fall in a fund's NAV, value below a user-set threshold, important change in conditions, new data enabling an updated projection.
-- [ ] Configurable thresholds, limited notification frequency (`POST /api/alerts/preferences`, `GET /api/alerts`).
-- [ ] AI explanation uses only verified backend data. It explains the effect on the user's investment and the difference between temporary volatility and permanent loss. It states uncertainty clearly. It does not invent news or reasons for the move. If a verified news source is not available, it says the cause is not known.
-- [ ] Example tone: "Your investment value is down 8% from its reference value. Here is what that means for your goal. Your scenarios are updated."
-- [ ] Tests: alerts fire at the right thresholds and not more often than allowed.
+- [ ] Triggers: significant fall in a chosen benchmark (not enabled: no verified benchmark feed is configured).
+- [x] Triggers: significant fall in a supported fund NAV, value below a user-set threshold and new NAV data.
+- [x] Configurable thresholds and cooldown (`POST /api/alerts/preferences`, `GET /api/alerts`).
+- [x] AI explanations use verified backend figures, state uncertainty and do not invent causes.
+- [x] Tests: threshold and cooldown behavior.
+
+**Built:** Alert preferences and cooldowns are stored locally in ignored `data/alerts.json`. Alerts use live or stale MFAPI NAV data, never the synthetic sample. Without a verified benchmark source, benchmark alerts are explicitly unavailable rather than faked. The UI can configure a NAV decline threshold and optionally units/value threshold.
 
 ### F14. Goal-Impact Alerts
 
 **Files:** `market_alerts.py`, `goal_tracker.py`
 
-- [ ] When new data changes a projection (for example Rs 85,000 to Rs 79,000 against a Rs 1,00,000 goal), identify the change, explain why, show the three scenarios and the remaining gap.
-- [ ] Show how different contributions or timelines change the outcome, and let the user review and update the goal.
-- [ ] Show the previous versus current projection with timestamps.
-- [ ] No fear-based wording. Tests for the change detection.
+- [x] When changed assumptions alter a projection, identify the change, explain it, show available scenario paths and the remaining gap.
+- [x] Show how different contributions or timelines change the outcome, and let the user review and update the goal.
+- [x] Show previous versus current projection with timestamps.
+- [x] No fear-based wording. Tests for the change detection.
+
+**Built:** `POST /api/goals/<id>/impact` snapshots projections on request and compares them with the prior snapshot. It uses assumptions already supported by the goal engine; this is not an automatic market-NAV-to-return forecast.
 
 ### F15. Calm Fall Guide and Cooling-off Screen
 
 **Files:** extend `/api/guard`, `market_alerts.py`, `static/index.html`
 
-- [ ] Code decision table using the market drop, years to goal and safety fund:
+- [x] Code decision table using the market drop, years to goal and safety fund:
   - Goal 3+ years away and safety fund intact: **Hold**, with **Pause new SIP** available.
   - Goal under 18 months away: **Talk to a human**, noting the money may be needed soon.
   - No safety fund: **Talk to a human**, and rebuild the fund first.
-- [ ] Code computes the user's own change in rupees (existing `rung_exposure`).
-- [ ] When the user taps Redeem during a fall, show a full screen with: their own loss figure, the F3 replay line "what happened after a similar fall", and buttons **Pause SIP**, **Keep it**, **Ask a family member** (share link).
-- [ ] A **Continue to redeem** option always remains. The screen informs and pauses, it never traps the user's money.
-- [ ] Any delay before the final tap is a **mock** until the SEBI-registered partner approves it. Label it on screen.
-- [ ] AI writes the personal explanation through the existing guard and guardrail.
-- [ ] Tests: every branch of the decision table, unsafe text blocked, no AI means stop.
+- [x] Code computes the user's own change in rupees (existing `rung_exposure`).
+- [x] A redemption attempt during a fall shows a full-screen guide, loss figure, loaded F3 replay when available, and **Pause SIP**, **Keep it**, **Ask a family member** (share link).
+- [x] **Continue to redeem** remains available; this screen does not trap the user's money.
+- [x] Any delay is labelled as a **mock**; no delay is imposed.
+- [x] AI writes the personal explanation through the existing guard and guardrail.
+- [x] Tests cover decision-table branches and AI failure/unsafe text.
 
 ### F16. Chat with the Simulator
 
 **Files:** extend `/api/chat`, `POST /api/saathi/explain-simulation`
 
-- [ ] The existing chatbot can answer: "If I invest Rs 500 today, what could happen in one year?", "What if I invest Rs 1,000 a month?", "Why did my projection drop?", "What if the market falls 10%?", "How much more to reach my goal?", "Explain my graph in Hindi."
-- [ ] The chat calls the calculation functions and quotes the same numbers shown on the graph. The AI never generates its own figures.
-- [ ] Tests: chat figures match simulator figures.
+- [x] Simulator chat answers questions about current inputs, SIPs, periods, projection changes and market falls.
+- [x] It calls the scenario calculator and only explains backend-computed numbers.
+- [x] Tests: chat figures match simulator figures and no AI stops the request.
+
+**Built:** `POST /api/saathi/explain-simulation` parses supported amount, SIP, period and fall values, recomputes F4 scenarios, then uses the existing number and safety guards.
 
 ---
 

@@ -15,6 +15,7 @@ import pytest  # noqa: E402
 
 import app as m  # noqa: E402
 import market_data as md  # noqa: E402
+import market_alerts as ma  # noqa: E402
 import scenario_engine as se  # noqa: E402
 import signals as sigs  # noqa: E402
 
@@ -65,6 +66,11 @@ class Fake:
 @pytest.fixture
 def ai(monkeypatch):
     monkeypatch.setattr(m, "client", Fake())
+
+
+@pytest.fixture(autouse=True)
+def reset_practice_unlock(monkeypatch):
+    monkeypatch.setattr(se, "PRACTICE_UNLOCKED", False)
 
 
 def http():
@@ -193,6 +199,7 @@ def test_chat_without_profile_after_cap_stops(monkeypatch):
 
 # ---------------------------------------------------------------- plan rules
 def test_plan_is_graduated_and_capped():
+    se.PRACTICE_UNLOCKED = True
     p = http().post("/api/plan", json={"profile": {"comfort": 1, "monthly_surplus": 20000}}).get_json()
     sips = [r["sip"] for r in p["rungs"]]
     assert sips == sorted(sips) and p["start_sip"] == 500 and p["hold"] is None
@@ -204,6 +211,7 @@ def test_short_goal_is_held_in_both_languages():
     for lang, word in (("en", "FD"), ("hi", "FD")):
         p = http().post("/api/plan", json={"profile": {"comfort": 2, "goal_years": 1}, "lang": lang}).get_json()
         assert p["hold"] == "short_goal" and p["rungs"] == [] and word in p["message"]
+    se.PRACTICE_UNLOCKED = True
     assert http().post("/api/plan", json={"profile": {"goal_years": 3}}).get_json()["hold"] is None
 
 
@@ -212,6 +220,7 @@ def test_no_safety_fund_is_held():
 
 
 def test_plan_hindi_labels_and_bad_profile():
+    se.PRACTICE_UNLOCKED = True
     c = http()
     p = c.post("/api/plan", json={"profile": {"comfort": 2}, "lang": "hi"}).get_json()
     assert "सीढ़ी" in p["rungs"][0]["name"] and all(p["labels"].values())
@@ -357,8 +366,9 @@ def test_decision_rejects_bad_choice_and_blocks_unsafe_ai(monkeypatch):
 # ---------------------------------------------------------------- practice SIP (F12)
 def test_practice_unlock_logic(monkeypatch):
     replay_history(monkeypatch)
-    hold = se.practice_sip(100, ["hold", "hold", "hold"], "covid_2020")
-    sell = se.practice_sip(100, ["sell", "sell", "sell"], "covid_2020")
+    needed = se.practice_sip(100, [], "covid_2020")["required_decisions"]
+    hold = se.practice_sip(100, ["hold"] * needed, "covid_2020")
+    sell = se.practice_sip(100, ["sell"] * needed, "covid_2020")
     incomplete = se.practice_sip(100, [], "covid_2020")
     assert hold["completed"] and hold["calm_score"] == 100
     assert hold["rung1_unlocked"] and hold["calm_streak"] >= 1
@@ -369,16 +379,18 @@ def test_practice_unlock_logic(monkeypatch):
 
 def test_practice_route_requires_ai_and_returns_summary(ai, monkeypatch):
     replay_history(monkeypatch)
+    needed = se.practice_sip(100, [], "covid_2020")["required_decisions"]
     r = http().post("/api/practice", json={
         "sip_amount": 100,
         "scenario": "covid_2020",
-        "decisions": ["hold", "hold", "hold"],
+        "decisions": ["hold"] * needed,
         "lang": "en",
     })
     j = r.get_json()
     assert r.status_code == 200
     assert j["mode"] == "ai" and j["summary"]
     assert j["completed"]
+    assert se.PRACTICE_UNLOCKED is True
 
 
 def test_practice_stops_without_ai(monkeypatch):
@@ -389,6 +401,155 @@ def test_practice_stops_without_ai(monkeypatch):
         "scenario": "covid_2020",
         "decisions": ["hold", "hold", "hold"],
     })
+    assert r.status_code == 503
+
+
+def test_plan_requires_practice_for_rung_one():
+    response = http().post("/api/plan", json={"profile": {"comfort": 2, "goal_years": 5, "idle": 100}})
+    assert response.get_json()["hold"] == "practice_required"
+
+
+# ---------------------------------------------------------------- market alerts and goal-impact alerts (F13-F14)
+def test_alert_preferences_validate_and_cooldown_limits_notifications(monkeypatch, tmp_path, ai):
+    store = ma.AlertStore(str(tmp_path / "alerts.json"))
+    monkeypatch.setattr(ma, "STORE", store)
+    monkeypatch.setattr(ma, "get_nav_history", lambda code: {
+        "history": [{"date": "01-01-2026", "nav": 100}, {"date": "02-01-2026", "nav": 90}],
+        "source": "MFAPI", "cache_status": "live", "fetched_at": "2026-01-02T00:00:00Z",
+    })
+    bad = http().post("/api/alerts/preferences", json={"drop_pct": 0})
+    assert bad.status_code == 400
+    saved = http().post("/api/alerts/preferences", json={
+        "enabled": True, "scheme_code": "118834", "drop_pct": 5,
+        "reference_nav": 100, "cooldown_hours": 24,
+    })
+    assert saved.status_code == 200
+    first = http().get("/api/alerts?lang=en").get_json()
+    second = http().get("/api/alerts?lang=en").get_json()
+    assert "nav_fall" in [a["type"] for a in first["alerts"]]
+    assert second["alerts"] == []
+
+
+def test_sample_market_data_never_triggers_real_alert(monkeypatch, tmp_path):
+    store = ma.AlertStore(str(tmp_path / "alerts.json"))
+    monkeypatch.setattr(ma, "STORE", store)
+    store.update_preferences({"enabled": True})
+    monkeypatch.setattr(ma, "get_nav_history", lambda code: {
+        "history": [{"date": "02-01-2026", "nav": 10}],
+        "source": "Synthetic sample backup", "cache_status": "sample", "fetched_at": "2026-01-02T00:00:00Z",
+    })
+    result = ma.build_alerts()
+    assert not result["alerts"] and "cannot trigger" in result["error"]
+
+
+def test_value_threshold_alert_uses_units_and_verified_nav(monkeypatch, tmp_path, ai):
+    store = ma.AlertStore(str(tmp_path / "alerts.json"))
+    monkeypatch.setattr(ma, "STORE", store)
+    store.update_preferences({
+        "enabled": True, "scheme_code": "118834", "drop_pct": 50,
+        "units": 2, "value_threshold": 200,
+    })
+    monkeypatch.setattr(ma, "get_nav_history", lambda code: {
+        "history": [{"date": "01-01-2026", "nav": 110}, {"date": "02-01-2026", "nav": 90}],
+        "source": "MFAPI", "cache_status": "live", "fetched_at": "2026-01-02T00:00:00Z",
+    })
+    result = http().get("/api/alerts").get_json()
+    value_alert = next(a for a in result["alerts"] if a["type"] == "value_threshold")
+    assert value_alert["current_value"] == 180
+    assert value_alert["threshold"] == 200
+
+
+def test_alert_stops_when_explanation_ai_is_unavailable(monkeypatch, tmp_path):
+    store = ma.AlertStore(str(tmp_path / "alerts.json"))
+    monkeypatch.setattr(ma, "STORE", store)
+    store.update_preferences({"enabled": True})
+    monkeypatch.setattr(ma, "get_nav_history", lambda code: {
+        "history": [{"date": "01-01-2026", "nav": 100}, {"date": "02-01-2026", "nav": 90}],
+        "source": "MFAPI", "cache_status": "live", "fetched_at": "2026-01-02T00:00:00Z",
+    })
+    monkeypatch.setattr(m, "client", None)
+    assert http().get("/api/alerts").status_code == 503
+
+
+def test_goal_impact_records_previous_and_current_projections(ai, monkeypatch, tmp_path):
+    monkeypatch.setattr(ma, "STORE", ma.AlertStore(str(tmp_path / "alerts.json")))
+    monkeypatch.setattr(m.goals, "STORE", m.goals.GoalStore(str(tmp_path / "goals.json")))
+    goal = {"name": "College", "type": "higher_education", "target": 1000000, "saved": 100000,
+            "target_date": "2036-12-20", "monthly": 3000}
+    created = http().post("/api/goals", json=goal).get_json()
+    first = http().post(f"/api/goals/{created['id']}/impact", json={"rates": {"neutral": 8}})
+    second = http().post(f"/api/goals/{created['id']}/impact", json={"rates": {"neutral": 6}})
+    result = second.get_json()
+    assert first.status_code == second.status_code == 200
+    assert result["changed"] and result["previous"]["timestamp"] and result["current"]["timestamp"]
+    assert result["goal"]["paths"]["neutral"]
+    assert result["explanation"]
+
+
+# ---------------------------------------------------------------- calm fall guide and simulator chat (F15-F16)
+def test_guard_decision_table_branches(ai):
+    long_safe = http().post("/api/guard", json={
+        "profile": {"comfort": 4, "goal_years": 5, "safety_fund_intact": True},
+        "dip_pct": 10, "invested": 10000, "rung": 2,
+    }).get_json()
+    short = http().post("/api/guard", json={
+        "profile": {"comfort": 4, "goal_years": 1, "safety_fund_intact": True},
+        "dip_pct": 10, "invested": 10000, "rung": 2,
+    }).get_json()
+    no_fund = http().post("/api/guard", json={
+        "profile": {"comfort": 4, "goal_years": 5, "safety_fund_intact": False},
+        "dip_pct": 10, "invested": 10000, "rung": 2,
+    }).get_json()
+    medium = http().post("/api/guard", json={
+        "profile": {"comfort": 4, "goal_years": 2, "safety_fund_intact": True},
+        "dip_pct": 10, "invested": 10000, "rung": 2,
+    }).get_json()
+    assert long_safe["guide"]["decision"] == "hold"
+    assert long_safe["guide"]["actions"] == ["hold", "pause_sip"]
+    assert short["guide"]["decision"] == no_fund["guide"]["decision"] == "human"
+    assert medium["guide"]["decision"] == "human"
+    assert long_safe["guide"]["change_rupees"] == 350
+
+
+def test_guard_redeem_requires_ai_even_if_risk_score_would_be_calm(monkeypatch):
+    monkeypatch.setattr(m, "client", None)
+    r = http().post("/api/guard", json={
+        "profile": {"comfort": 5, "goal_years": 5, "safety_fund_intact": True},
+        "dip_pct": 5, "invested": 10000, "signals": {"redeem_started": True},
+    })
+    assert r.status_code == 503
+
+
+def test_simulator_chat_uses_calculated_numbers_and_ai(ai):
+    r = http().post("/api/saathi/explain-simulation", json={
+        "question": "What if I invest Rs 1,000 per month for one year?",
+        "lang": "en",
+        "inputs": {"initial": 0, "monthly_sip": 500, "months": 24, "goal": None,
+                   "rates": {"positive": 12, "neutral": 8, "negative": 3},
+                   "stress": {"fall_pct": 30, "month": 6}},
+    })
+    j = r.get_json()
+    assert r.status_code == 200 and j["mode"] == "ai"
+    assert j["inputs"]["monthly_sip"] == 1000
+    expected = se.scenarios(monthly_sip=1000, months=12)["scenarios"]["neutral"]["future_value"]
+    assert j["scenarios"]["neutral"]["future_value"] == expected
+
+
+def test_simulator_chat_market_fall_uses_requested_assumption(ai):
+    r = http().post("/api/saathi/explain-simulation", json={
+        "question": "What if the market falls 10%?",
+        "lang": "en",
+        "inputs": {"initial": 0, "monthly_sip": 500, "months": 12,
+                   "rates": {"positive": 12, "neutral": 8, "negative": 3},
+                   "stress": {"fall_pct": 30, "month": 6}},
+    })
+    j = r.get_json()
+    assert r.status_code == 200 and j["scenarios"]["stress"]["fall_pct"] == 10
+
+
+def test_simulator_chat_stops_without_ai(monkeypatch):
+    monkeypatch.setattr(m, "client", None)
+    r = http().post("/api/saathi/explain-simulation", json={"question": "Explain my graph"})
     assert r.status_code == 503
 
 

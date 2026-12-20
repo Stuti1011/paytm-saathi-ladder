@@ -23,10 +23,11 @@ import statistics
 import types
 import uuid
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
 
 from market_data import MarketDataError, get_market_data
+import scenario_engine
 from scenario_engine import calculate_decision, practice_sip, replay_sip
 from signals import clamp_comfort, extract_signals
 
@@ -34,6 +35,7 @@ from flask import Flask, jsonify, request, send_from_directory
 
 import goal_tracker as goals
 import investment_simulator as sim
+import market_alerts as market_alerts
 import scenario_engine as scen
 import spend
 from memory_cache import TTLCache, key_of
@@ -431,6 +433,9 @@ HI = {
 }
 RULE_EN = "Move up a rung only when you feel comfortable. Pause or step back any time."
 HOLD = {
+    "practice_required": {
+        "en": "Complete the no-money Practice SIP and stay calm to unlock Rung 1.",
+        "hi": "पहली सीढ़ी खोलने के लिए बिना पैसे वाली SIP प्रैक्टिस पूरी करें और शांत रहें।"},
     "short_goal": {
         "en": f"Money you need within {MIN_GOAL_YEARS} years is best kept in an FD or liquid savings, where it is safe "
               "and easy to withdraw. Saathi will be here when you have money for a longer goal.",
@@ -455,6 +460,8 @@ def build_plan(p, lang="en"):
         hold = "short_goal"
     elif p.get("idle") is not None and _num(p.get("idle"), 1) <= 0:
         hold = "no_cushion"
+    elif not scenario_engine.PRACTICE_UNLOCKED:
+        hold = "practice_required"
     if hold:
         msg = HOLD[hold]["hi" if lang == "hi" else "en"]
         return {"hold": hold, "message": msg, "rungs": [], "start_sip": 0, "safe_ceiling": 0,
@@ -521,9 +528,26 @@ def guard():
     if int(_num(p.get("comfort"), 2)) <= 2:
         score += 1; reasons.append("गिरावट से घबराहट बताई थी" if hi else "told us they feel nervous about falls")
     risk = "high" if score >= 4 else ("watch" if score >= 2 else "calm")
+    safety_intact = p.get("safety_fund_intact", p.get("cushion_ok"))
+    if safety_intact is None:
+        safety_intact = p.get("idle") is not None and _num(p.get("idle"), 0) > 0
+    if years < 1.5:
+        guide = {"decision": "human", "actions": ["human"],
+                 "reason": "यह पैसा जल्द चाहिए हो सकता है।" if hi else "This money may be needed soon."}
+    elif not safety_intact:
+        guide = {"decision": "human", "actions": ["human"],
+                 "reason": "फैसले से पहले सुरक्षित फंड फिर बनाइए।" if hi else "Rebuild the safety fund before making a decision."}
+    elif years >= MIN_GOAL_YEARS:
+        guide = {"decision": "hold", "actions": ["hold", "pause_sip"],
+                 "reason": "लक्ष्य तुरंत नहीं है और सुरक्षित फंड मौजूद है।" if hi else
+                 "Your goal is not immediate and your safety fund is intact."}
+    else:
+        guide = {"decision": "human", "actions": ["human"],
+                 "reason": "लक्ष्य 3 साल से कम दूर है; मानव सहायता से बात करें।" if hi else
+                 "Your goal is less than 3 years away; talk with a human."}
 
     msg = None
-    if risk != "calm":   # the AI writes the intervention; without it Saathi cannot step in
+    if risk != "calm" or sig.get("redeem_started"):   # a redemption attempt always gets an AI explanation
         msg = ai_text(
             f"You are Saathi in the Paytm app. Reply in {LANG_NAME.get(lang, 'English')}, 3 short sentences, "
             "simple words. The user may be about to sell in a panic. Use their own numbers, be honest that "
@@ -533,7 +557,9 @@ def guard():
             f"{years:g} years away. Signals: {', '.join(reasons)}.")
     return jsonify({"risk": risk, "score": score, "reasons": reasons, "loss": round(loss),
                     "after": round(invested - loss), "message": msg, "mode": "ai" if msg else "none",
-                    "actions": ["keep", "pause", "human"] if risk != "calm" else []})
+                    "actions": ["keep", "pause", "human"] if risk != "calm" else [],
+                    "guide": {**guide, "change_rupees": round(loss),
+                              "goal_years": years, "safety_fund_intact": bool(safety_intact)}})
 
 
 # ------------------------------------------------------------------ F1. investment calculator
@@ -577,8 +603,149 @@ def simulator_scenarios():
     return jsonify(res)
 
 
+@app.post("/api/saathi/explain-simulation")
+def explain_simulation():
+    d = request.get_json(silent=True) or {}
+    question = str(d.get("question") or "").strip()[:500]
+    if not question:
+        return jsonify({"error": "Ask a question about the simulator."}), 400
+    inputs = d.get("inputs") if isinstance(d.get("inputs"), dict) else {}
+    body = {
+        "initial": inputs.get("initial", 0),
+        "monthly_sip": inputs.get("monthly_sip", 500),
+        "months": inputs.get("months", 12),
+        "period": "custom",
+        "goal": inputs.get("goal"),
+        "rates": inputs.get("rates") or scen.DEFAULT_RATES,
+        "stress": inputs.get("stress") or {},
+        "lang": d.get("lang", "en"),
+    }
+    amounts = re.findall(r"(?:₹|rs\.?\s*)\s*([\d,]+(?:\.\d+)?)", question, re.I)
+    if amounts:
+        amount = float(amounts[0].replace(",", ""))
+        if re.search(r"\b(month|monthly|sip)\b", question, re.I):
+            body["monthly_sip"] = amount
+        elif re.search(r"\b(today|lump.?sum|one.?time)\b", question, re.I):
+            body["initial"], body["monthly_sip"] = amount, 0
+    period = re.search(r"\b(\d+)\s*(months?|years?)\b", question, re.I)
+    words = {"one": 1, "two": 2, "three": 3, "five": 5}
+    word_period = re.search(r"\b(one|two|three|five)\s+years?\b", question, re.I)
+    if period:
+        count, unit = int(period.group(1)), period.group(2).lower()
+        body["months"] = count * (12 if unit.startswith("year") else 1)
+    elif word_period:
+        body["months"] = words[word_period.group(1).lower()] * 12
+    fall = re.search(r"\b(?:fall|drop|declin)\w*\D{0,20}(\d+(?:\.\d+)?)\s*%", question, re.I)
+    if fall:
+        body["stress"] = {"fall_pct": float(fall.group(1)),
+                          "month": max(1, int(body["months"]) // 2)}
+    try:
+        result = scen.scenarios(**scen.parse_inputs(body))
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    system, facts, allowed = scen.explain_prompt(result, LANG_NAME.get(body["lang"], "English"))
+    system = system.replace("Explain what the graph shows:", "Answer the user's question using the graph facts:")
+    answer = _explain(system, f"Question: {question}\nComputed graph facts: {facts}", allowed)
+    return jsonify({"answer": answer, "inputs": result["inputs"], "scenarios": result["scenarios"],
+                    "label": result["assumptions"]["label"], "mode": "ai"})
+
+
+@app.post("/api/alerts/preferences")
+def alert_preferences():
+    try:
+        prefs = market_alerts.STORE.update_preferences(request.get_json(silent=True))
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    return jsonify({"preferences": prefs})
+
+
+@app.get("/api/alerts")
+def alerts_list():
+    result = market_alerts.build_alerts()
+    if result.get("error"):
+        return jsonify(result), 503
+    lang = request.args.get("lang", "en")
+    for alert in result["alerts"]:
+        if alert["type"] == "nav_fall":
+            facts = (f"Verified NAV change {alert['change_pct']:g}%, reference NAV "
+                     f"{alert['reference_nav']:g}, current NAV {alert['latest_nav']:g}.")
+            allowed = {abs(alert["change_pct"]), alert["reference_nav"], alert["latest_nav"]}
+        elif alert["type"] == "value_threshold":
+            facts = (f"Computed current value Rs {alert['current_value']:g}, user threshold "
+                     f"Rs {alert['threshold']:g}.")
+            allowed = {alert["current_value"], alert["threshold"]}
+        else:
+            facts = f"New verified NAV data is available. Current NAV {alert['latest_nav']:g}."
+            allowed = {alert["latest_nav"]}
+        alert["explanation"] = _explain(
+            f"You are Saathi. Reply in {LANG_NAME.get(lang, 'English')}, 2 calm short sentences. "
+            "Explain this verified change without implying permanent loss, state uncertainty, and say the cause "
+            "is unknown. Use only supplied numbers. Do not promise returns or name funds.",
+            facts,
+            allowed,
+        )
+    return jsonify(result)
+
+
 # ------------------------------------------------------------------ F6. goal tracker (routes live in goal_tracker.py)
 app.register_blueprint(goals.make_blueprint(_explain, LANG_NAME))
+
+
+@app.post("/api/goals/<gid>/impact")
+def goal_impact(gid):
+    stored = goals.STORE.get(gid)
+    if not stored:
+        return jsonify({"error": "No goal with that id."}), 404
+    body = request.get_json(silent=True) or {}
+    try:
+        rates = goals.parse_rates(body.get("rates"))
+        projected = goals.project_goal(stored, rates)
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+
+    current_value = float(projected["projected_value"] if projected["projected_value"] is not None
+                          else projected["progress"]["saved"])
+    snapshot = {
+        "value": current_value,
+        "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "gap": float(projected["progress"]["remaining"]),
+        "rates": rates,
+    }
+    previous = market_alerts.STORE.goal_snapshot(gid)
+    market_alerts.STORE.goal_snapshot(gid, snapshot)
+    previous_value = previous.get("value") if previous else None
+    changed = previous_value is not None and abs(current_value - float(previous_value)) >= 0.01
+    result = {
+        "goal_id": gid,
+        "changed": changed,
+        "previous": previous,
+        "current": snapshot,
+        "goal": {"name": stored["name"], "target": stored["target"],
+                 "remaining": projected["progress"]["remaining"],
+                 "paths": projected["paths"], "monthly": stored["monthly"],
+                 "target_date": stored["target_date"]},
+    }
+    if changed:
+        paths = {key: value["value_at_deadline"] for key, value in projected["paths"].items()}
+        vals = [current_value, float(previous_value), float(projected["progress"]["remaining"]),
+                float(stored["target"]), float(stored["monthly"])]
+        vals.extend(float(v) for v in paths.values())
+        facts = {
+            "previous_projection": previous_value,
+            "current_projection": current_value,
+            "goal_target": stored["target"],
+            "remaining_gap": projected["progress"]["remaining"],
+            "path_values": paths,
+            "monthly_contribution": stored["monthly"],
+        }
+        result["explanation"] = _explain(
+            f"You are Saathi. Reply in {LANG_NAME.get(body.get('lang'), 'English')}, 2 calm sentences. "
+            "Explain the changed projection using only supplied computed numbers. Do not frighten, "
+            "promise returns, or name funds. Say the result depends on assumptions.",
+            json.dumps(facts, ensure_ascii=False),
+            set(vals),
+        )
+    return jsonify(result)
 
 
 # ------------------------------------------------------------------ F8 spending mirror, F9 weekly check-in (spend.py)
@@ -692,6 +859,8 @@ def decision():
 
 @app.post("/api/practice")
 def practice():
+    if not client:
+        raise AIUnavailable("no OPENAI_API_KEY set")
     d = request.get_json(force=True)
     lang = d.get("lang", "en")
     try:
@@ -704,6 +873,10 @@ def practice():
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
 
+    if not result["completed"]:
+        result["mode"] = "practice"
+        return jsonify(result)
+
     summary = ai_text(
         f"You are Saathi. Reply in {LANG_NAME.get(lang, 'English')}, 2 short encouraging sentences. "
         "Use only the computed calm score and streak below. Do not promise returns or name funds.",
@@ -715,6 +888,8 @@ def practice():
         }, ensure_ascii=False),
         200,
     )
+    if result["rung1_unlocked"]:
+        scenario_engine.PRACTICE_UNLOCKED = True
     result["summary"] = summary
     result["mode"] = "ai"
     return jsonify(result)

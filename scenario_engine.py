@@ -32,6 +32,7 @@ SCENARIOS = {
 
 BEHAVIOUR_CHOICES = []
 PRACTICE_HISTORY = []
+PRACTICE_UNLOCKED = False
 
 
 def _parse_history(history):
@@ -140,6 +141,7 @@ def replay_sip(sip_amount, start_date, scenario="covid_2020", scheme_code="11883
         "start_date": rows[0][0].isoformat(),
         "end_date": rows[-1][0].isoformat(),
         "dip_date": bottom_date,
+        "history_points": [{"date": d.isoformat(), "nav": nav} for d, nav in rows],
         "lines": lines,
         "source": data["source"],
         "cache_status": data["cache_status"],
@@ -175,21 +177,22 @@ def calculate_decision(sip_amount, start_date, scenario, choice):
 
 def practice_sip(sip_amount, decisions, scenario="covid_2020", start_date=None):
     replay = replay_sip(sip_amount, start_date, scenario)
-    points = replay["lines"][0]["points"][:6]
+    points = replay["history_points"][:6]
     dip_indexes = [
         i for i in range(1, len(points))
-        if points[i]["value"] < points[i - 1]["value"]
+        if points[i]["nav"] < points[i - 1]["nav"]
     ]
     if not dip_indexes:
-        dip_indexes = [min(range(len(points)), key=lambda i: points[i]["value"])]
+        dip_indexes = [min(range(len(points)), key=lambda i: points[i]["nav"])]
 
     normalized = [str(choice).strip().lower() for choice in (decisions or [])]
     for choice in normalized:
         if choice not in ("hold", "pause", "sell"):
             raise ValueError("Practice decisions must be hold, pause, or sell")
 
-    completed = len(normalized) >= len(dip_indexes)
-    normalized = normalized[:len(dip_indexes)] if completed else normalized
+    if len(normalized) > len(dip_indexes):
+        raise ValueError(f"Practice accepts {len(dip_indexes)} dip decisions")
+    completed = len(normalized) == len(dip_indexes)
     score = 0
     streak = 0
     calm_streak = 0
@@ -225,6 +228,9 @@ def practice_sip(sip_amount, decisions, scenario="covid_2020", start_date=None):
         "calm_score": score,
         "calm_streak": calm_streak,
         "rung1_unlocked": unlocked,
+        "required_decisions": len(dip_indexes),
+        "decisions_received": len(normalized),
+        "next_dip": points[dip_indexes[len(normalized)]]["date"] if not completed else None,
         "dip_decisions": recorded,
         "label": replay["label"],
     }
