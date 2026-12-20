@@ -20,12 +20,19 @@ import json
 import os
 import re
 import statistics
+import types
 import uuid
 from collections import defaultdict
 from datetime import date, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 
 from flask import Flask, jsonify, request, send_from_directory
+
+import goal_tracker as goals
+import investment_simulator as sim
+import scenario_engine as scen
+import spend
+from memory_cache import TTLCache, key_of
 
 try:
     from openai import OpenAI
@@ -122,7 +129,8 @@ def _num(v, default):
 # ------------------------------------------------------------------ 1. AI reads the transactions
 CATS = ["salary", "other_income", "rent", "emi", "utilities", "telecom", "groceries", "food_delivery",
         "transport", "shopping", "entertainment", "health", "education", "transfer", "investment",
-        "cash", "other"]
+        "cash", "other",
+        "luxury_goods", "vehicle", "dining_out", "gadgets", "speculative_transfer"]   # F8 finer categories
 ESSENTIAL = {"rent", "emi", "utilities", "telecom", "groceries", "transport", "health", "education"}
 CLASSIFY_SYSTEM = (
     "You classify Indian bank and UPI transaction descriptions. They may be English, Hindi (Devanagari) "
@@ -130,7 +138,13 @@ CLASSIFY_SYSTEM = (
     'same order: {"i": <index>, "cat": <one of: ' + ", ".join(CATS) + '>, "label": <clean name, max 3 words, '
     "identical for the same merchant or bill every month>}. Salary credits = salary. Rent = rent. Loan EMI or "
     "ACH debit = emi. Electricity, water, gas, broadband, DTH = utilities. Mobile recharge = telecom. "
-    "Person-to-person transfers = transfer. If unsure use other. Never invent categories.")
+    "Person-to-person transfers = transfer. Restaurants, cafes, dhabas, bars = dining_out (food delivery apps "
+    "stay food_delivery). Watches, jewellery, handbags, designer brands = luxury_goods. Buying, upgrading or "
+    "accessorising a car or bike = vehicle (fuel stays transport, a loan EMI stays emi). Phones, laptops and "
+    "electronics = gadgets. Betting, fantasy games, rummy, crypto or trading-app top-ups = speculative_transfer. "
+    "If unsure use other. Never invent categories.")
+CLASSIFY_CACHE = TTLCache(ttl_seconds=1800)   # same statement read again (F8, F9) costs no extra AI call
+LAST_STATEMENT = TTLCache(ttl_seconds=1800, max_items=1)
 
 
 def _json_array(text):
@@ -143,6 +157,10 @@ def _json_array(text):
 def classify_transactions(descs, chunk=70, cap=160):
     """AI step. Returns {description: {cat, label}}. Amounts never pass through the AI."""
     uniq = sorted(set(descs))[:cap]
+    ck = key_of(MODEL, BASE_URL, uniq)
+    cached = CLASSIFY_CACHE.get(ck)
+    if cached is not None:
+        return dict(cached)
     out = {}
     for k in range(0, len(uniq), chunk):
         part = uniq[k:k + chunk]
@@ -168,6 +186,7 @@ def classify_transactions(descs, chunk=70, cap=160):
             got += 1
         if got < len(part) * 0.5:
             raise AIUnavailable("the AI classified too few lines")
+    CLASSIFY_CACHE.set(ck, dict(out))
     return out
 
 
@@ -274,6 +293,7 @@ def analyze():
         a = analyze_rows(rows, cls)                              # code
     except ValueError as e:
         return jsonify({"error": f"Could not analyse the statement: {e}."}), 400
+    LAST_STATEMENT.set("text", {"text": text, "source": "uploaded" if f else "sample"})   # memory only, 30 min
     return jsonify({"analysis": a, "message": explain_analysis(a, lang), "mode": "ai"})
 
 
@@ -448,6 +468,66 @@ def guard():
     return jsonify({"risk": risk, "score": score, "reasons": reasons, "loss": round(loss),
                     "after": round(invested - loss), "message": msg, "mode": "ai" if msg else "none",
                     "actions": ["keep", "pause", "human"] if risk != "calm" else []})
+
+
+# ------------------------------------------------------------------ F1. investment calculator
+@app.post("/api/simulator/calculate")
+def simulator_calculate():
+    """Code computes the projection (works without AI). With "explain": true the AI explains it, quoting only
+    computed figures; if it cannot, the explanation stops like every other AI step."""
+    d = request.get_json(silent=True)
+    try:
+        res = sim.project(**sim.parse_inputs(d))
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    if isinstance(d, dict) and d.get("explain"):
+        res["explanation"] = _explain(*sim.explain_prompt(res, LANG_NAME.get(d.get("lang"), "English")))
+    return jsonify(res)
+
+
+def _explain(system, user, allowed, accept=None):
+    """AI explanation of computed results: must pass the guardrail AND quote only computed numbers (one retry).
+    `accept(text)` can add a format check (for example the two-line STYLE/NOTE reply of F8)."""
+    for _ in range(2):
+        t = _ask(system, [{"role": "user", "content": user}], 300)
+        if safe_text(t) and sim.numbers_ok(t, allowed) and (accept is None or accept(t)):
+            return t
+        app.logger.warning("AI explanation blocked: unsafe wording or a number the engine did not compute")
+    raise AIUnavailable("explanation blocked by the safety filter")
+
+
+# ------------------------------------------------------------------ F4. scenario graph
+@app.post("/api/simulator/scenarios")
+def simulator_scenarios():
+    """Positive, neutral, negative and stress paths (code). The browser redraws with the same maths in
+    static/scenarios.js; this route gives the first draw, the assumptions, and the optional AI explanation."""
+    d = request.get_json(silent=True)
+    try:
+        res = scen.scenarios(**scen.parse_inputs(d))
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    if isinstance(d, dict) and d.get("explain"):
+        res["explanation"] = _explain(*scen.explain_prompt(res, LANG_NAME.get(d.get("lang"), "English")))
+    return jsonify(res)
+
+
+# ------------------------------------------------------------------ F6. goal tracker (routes live in goal_tracker.py)
+app.register_blueprint(goals.make_blueprint(_explain, LANG_NAME))
+
+
+# ------------------------------------------------------------------ F8 spending mirror, F9 weekly check-in (spend.py)
+def _load_rows(f):
+    """An uploaded file, else the statement last analysed (memory, 30 min), else the sample."""
+    if f:
+        return parse_csv(f.read().decode("utf-8-sig")), "uploaded"
+    last = LAST_STATEMENT.get("text")
+    if last:
+        return parse_csv(last["text"]), "last_analysed"
+    return parse_csv(open(SAMPLE, encoding="utf-8").read()), "sample"
+
+
+app.register_blueprint(spend.make_blueprint(types.SimpleNamespace(
+    load_rows=_load_rows, classify=classify_transactions, explain=_explain, lang_names=LANG_NAME)))
 
 
 @app.get("/api/status")

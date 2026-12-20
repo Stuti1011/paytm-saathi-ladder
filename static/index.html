@@ -59,6 +59,48 @@ label.sl{display:flex;justify-content:space-between;font-weight:600}input[type=r
 details{margin-top:10px}summary{cursor:pointer;font-weight:600;color:var(--navy)}
 table.und{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:6px}table.und th,table.und td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:top}table.und td.raw{font-family:ui-monospace,Menlo,monospace;font-size:.75rem;color:var(--muted);word-break:break-all}
 .note{font-size:.78rem;color:var(--muted);max-width:760px;margin:0 auto 28px;padding:0 16px}
+/* F4 investment simulator */
+:root{--pos:#1B7F4B;--neu:#0077B6;--neg:#C77700;--str:#B3261E;--con:#8A97AD}
+@media (prefers-color-scheme:dark){:root{--pos:#6FD39B;--neu:#5CC8F5;--neg:#F2B84B;--str:#FF8A80;--con:#7D8CA8}}
+.simgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:8px 0}
+.fld{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.9rem}
+.fld input{font:inherit;font-weight:400;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);width:100%}
+.chips{gap:6px;margin:4px 0 10px}.chips button{padding:4px 12px;border-radius:99px;font-weight:600;font-size:.85rem}
+.chips button[aria-pressed=false]{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.gain{color:var(--ok)}.loss{color:var(--warn)}
+.chartwrap{position:relative}#simchart{touch-action:pan-y;cursor:crosshair}
+.tip{position:absolute;top:6px;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:.8rem;box-shadow:0 4px 14px rgba(0,0,0,.12);white-space:nowrap}
+.tip[hidden]{display:none}.tip b{display:block;margin-bottom:2px}
+.key{display:inline-flex;align-items:center;gap:6px;margin:0 12px 4px 0}.key i{display:inline-block;width:18px;height:0;border-top:3px solid}
+.key i.dash{border-top-style:dashed}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:10px 0}
+.card{border:1px solid var(--line);border-left:5px solid;border-radius:12px;padding:10px 12px;background:var(--paper)}
+.card b{display:block}.card strong{font-size:1.15rem;display:block}.card div{font-size:.82rem;color:var(--muted)}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+/* F6 goal tracker */
+.fld select{font:inherit;font-weight:400;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);width:100%}
+.goal{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 12px;background:var(--paper)}
+.goal h3{margin:0;font-size:1rem;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.status{font-size:.75rem;font-weight:700;padding:2px 10px;border-radius:99px;border:1px solid}
+.status.on_track,.status.reached{color:var(--ok);border-color:var(--ok)}.status.behind{color:var(--neg);border-color:var(--neg)}
+.status.date_passed{color:var(--muted);border-color:var(--line)}
+.gbar{height:12px;border-radius:6px;background:var(--line);overflow:hidden;margin:8px 0 2px}.gbar i{display:block;height:100%;background:var(--ok);border-radius:6px}
+.goal .stats{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}.goal .stat{background:var(--card)}.goal .stat strong{font-size:1rem}
+.goal ul{margin:6px 0;padding-left:20px}.goal li{margin:2px 0}
+.edu{font-size:.85rem;border-left:4px solid var(--gold);padding:4px 10px;margin:8px 0;color:var(--ink)}
+@media (max-width:520px){.three{grid-template-columns:1fr}}
+/* F7 affordability, F8 spending mirror, F9 weekly check-in */
+table.fit{width:100%;border-collapse:collapse;font-size:.88rem;margin-top:8px}table.fit th,table.fit td{text-align:left;padding:6px;border-bottom:1px solid var(--line);vertical-align:top}
+table.fit td.n{text-align:right;white-space:nowrap}table.fit th.n{text-align:right}
+.fitp{font-size:.75rem;font-weight:700;padding:1px 8px;border-radius:99px;border:1px solid;white-space:nowrap}
+.fitp.comfortable,.fitp.reached{color:var(--ok);border-color:var(--ok)}.fitp.stretch{color:var(--neg);border-color:var(--neg)}
+.fitp.hard,.fitp.no_room{color:var(--warn);border-color:var(--warn)}.fitp.date_passed{color:var(--muted);border-color:var(--line)}
+.hrow{display:grid;grid-template-columns:minmax(110px,32%) 1fr auto;gap:8px;align-items:center;margin:6px 0;font-size:.88rem}
+.hrow .tr{height:14px;border-radius:7px;background:var(--line);overflow:hidden}.hrow .tr i{display:block;height:100%;background:var(--con);border-radius:7px}
+.hrow.top .tr i{background:var(--gold)}.hrow.top b{color:var(--navy)}
+.badge{display:inline-block;font-weight:700;padding:3px 12px;border-radius:99px;background:var(--navy);color:var(--paper);margin:4px 0 8px}
+.step{border:1px solid var(--ok);border-radius:10px;padding:10px 12px;margin-top:10px}.step b{color:var(--ok)}
+.weeknote{white-space:pre-line}
 </style>
 </head>
 <body>
@@ -110,6 +152,97 @@ table.und{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:6px}ta
     <label class="chk"><input type="checkbox" id="redeem"><span id="o2"></span></label>
     <button id="sim"></button>
     <div id="guard"></div>
+  </section>
+
+  <section id="s6"><!-- F4 investment simulator: redraws in the browser with static/scenarios.js, no AI per change -->
+    <h2><span class="n">₹</span><span id="t6"></span></h2>
+    <p class="muted" id="d6"></p>
+    <div class="simgrid">
+      <label class="fld"><span id="l_lump"></span><input type="number" id="x_lump" min="0" step="500" value="0" inputmode="numeric"></label>
+      <label class="fld"><span id="l_sip"></span><input type="number" id="x_sip" min="0" step="100" value="500" inputmode="numeric"></label>
+      <label class="fld"><span id="l_goal"></span><input type="number" id="x_goal" min="0" step="1000" inputmode="numeric"></label>
+    </div>
+    <label class="sl"><span id="l_sipr"></span><span id="v_sip"></span></label>
+    <input type="range" id="r_sip" min="100" max="25000" step="100" value="500" aria-labelledby="l_sipr">
+    <label class="sl"><span id="l_dur"></span><span id="v_dur"></span></label>
+    <input type="range" id="r_dur" min="1" max="360" value="24" aria-labelledby="l_dur">
+    <div class="row chips" id="chips"></div>
+    <div class="stats" id="simstats"></div>
+    <div class="chartwrap"><svg class="chart" id="simchart" viewBox="0 0 640 260" role="img"></svg><div class="tip" id="tip" hidden></div></div>
+    <div class="legend" id="simleg"></div>
+    <div class="cards" id="sccards"></div>
+    <details id="adv"><summary id="advt"></summary>
+      <p class="muted" id="advd"></p>
+      <div class="three">
+        <label class="fld"><span id="l_pos"></span><input type="number" id="x_pos" step="0.5"></label>
+        <label class="fld"><span id="l_neu"></span><input type="number" id="x_neu" step="0.5"></label>
+        <label class="fld"><span id="l_neg"></span><input type="number" id="x_neg" step="0.5"></label>
+      </div>
+      <label class="sl" style="margin-top:10px"><span id="l_fall"></span><span id="v_fall"></span></label>
+      <input type="range" id="r_fall" min="0" max="60" step="5" value="30" aria-labelledby="l_fall">
+      <label class="sl"><span id="l_fallm"></span><span id="v_fallm"></span></label>
+      <input type="range" id="r_fallm" min="1" max="24" value="12" aria-labelledby="l_fallm">
+      <div class="row" style="margin-top:8px"><button class="alt" id="simreset"></button></div>
+    </details>
+    <div class="err" id="simerr"></div>
+    <div class="tag" id="simlabel"></div>
+    <div class="row" style="margin-top:10px"><button class="alt" id="explain"></button></div>
+    <div id="simsay"></div>
+  </section>
+
+  <section id="s7"><!-- F6 goal tracker: code computes every figure; the AI only explains on request -->
+    <h2><span class="n">◎</span><span id="t7"></span></h2>
+    <p class="muted" id="d7"></p>
+    <div id="glist"></div>
+    <details id="gform"><summary id="gft"></summary>
+      <form id="gf" style="display:block">
+        <div class="simgrid">
+          <label class="fld"><span id="lg_type"></span><select id="g_type"></select></label>
+          <label class="fld"><span id="lg_name"></span><input type="text" id="g_name" maxlength="60" required></label>
+          <label class="fld"><span id="lg_target"></span><input type="number" id="g_target" min="1" step="any" inputmode="numeric" required></label>
+          <label class="fld"><span id="lg_saved"></span><input type="number" id="g_saved" min="0" step="any" value="0" inputmode="numeric"></label>
+          <label class="fld"><span id="lg_date"></span><input type="date" id="g_date" required></label>
+          <label class="fld"><span id="lg_monthly"></span><input type="number" id="g_monthly" min="0" step="any" value="500" inputmode="numeric"></label>
+          <label class="fld"><span id="lg_comfort"></span><select id="g_comfort"></select></label>
+        </div>
+        <div class="row"><button id="gsave" type="submit"></button><button class="alt" id="gcancel" type="button" hidden></button></div>
+      </form>
+    </details>
+    <div class="err" id="gerr"></div>
+    <div class="tag" id="glabel"></div>
+    <details id="aff"><summary id="afft"></summary><!-- F7 how much should I invest -->
+      <p class="muted" id="affd"></p>
+      <div class="simgrid">
+        <label class="fld"><span id="la_income"></span><input type="number" id="a_income" min="0" step="any" inputmode="numeric"></label>
+        <label class="fld"><span id="la_exp"></span><input type="number" id="a_exp" min="0" step="any" inputmode="numeric"></label>
+        <label class="fld"><span id="la_ess"></span><input type="number" id="a_ess" min="0" step="any" inputmode="numeric"></label>
+        <label class="fld"><span id="la_com"></span><input type="number" id="a_com" min="0" step="any" value="0" inputmode="numeric"></label>
+        <label class="fld"><span id="la_em"></span><input type="number" id="a_em" min="0" step="any" value="0" inputmode="numeric"></label>
+        <label class="fld"><span id="la_extra"></span><input type="number" id="a_extra" min="0" step="any" value="0" inputmode="numeric"></label>
+      </div>
+      <div class="row"><button id="a_go" type="button"></button><button class="alt" id="a_fill" type="button" hidden></button></div>
+      <div class="err" id="a_err"></div>
+      <div id="a_out"></div>
+    </details>
+  </section>
+
+  <section id="s8"><!-- F8 spending mirror: code totals, AI names the style and writes the note -->
+    <h2><span class="n">◐</span><span id="t8"></span></h2>
+    <p class="muted" id="d8"></p>
+    <label class="chk"><input type="checkbox" id="mcons"><span id="mconst"></span></label>
+    <div class="simgrid"><label class="fld"><span id="lm_goal"></span><select id="mgoal"></select></label></div>
+    <div class="row"><button id="mgo" disabled></button></div>
+    <div class="err" id="merr"></div>
+    <div id="mout"></div>
+  </section>
+
+  <section id="s9"><!-- F9 Saathi Sunday: code builds the week's facts, AI writes the 3-line note -->
+    <h2><span class="n">☀</span><span id="t9"></span></h2>
+    <p class="muted" id="d9"></p>
+    <div class="simgrid"><label class="fld"><span id="lw_goal"></span><select id="wgoal"></select></label></div>
+    <div class="row"><button id="wgo" disabled></button></div>
+    <div class="err" id="werr"></div>
+    <div id="wout"></div>
   </section>
 </main>
 <p class="note" id="disc"></p>
@@ -279,6 +412,480 @@ function setLang(l){lang=l;$("en").setAttribute("aria-pressed",l==="en");$("hi")
 $("en").onclick=()=>setLang("en");$("hi").onclick=()=>setLang("hi");
 labels();
 fetch("/api/status").then(r=>r.json()).then(s=>{AI=!!s.ai;banner();}).catch(()=>{AI=false;banner();});
+</script>
+<script src="/static/scenarios.js"></script>
+<script>
+/* F4 investment simulator. All figures come from SaathiSim (static/scenarios.js), recomputed on every change
+   in the browser. The AI is called only when the user taps "explain", and only sees computed numbers. */
+Object.assign(T.en,{
+ t6:"Investment simulator: what could ₹500 become?",
+ d6:"Try an amount and a time. Three paths use assumed yearly rates, plus a stress test with a sudden market fall. The graph changes as you type. Nothing is invested.",
+ l_lump:"One-time amount (₹)",l_sip:"Monthly SIP (₹)",l_goal:"Goal amount (₹, optional)",l_sipr:"Monthly SIP",l_dur:"For how long",
+ chips:["1 mo","3 mo","6 mo","1 yr","2 yr","3 yr","5 yr"],mo:"month",mos:"months",yr:"year",yrs:"years",ms:"m",ys:"y",
+ paid:"You put in",neuv:"Value on the neutral path",pl:"Gain or loss (neutral)",goalc:"Goal covered (neutral)",
+ names:{positive:"Positive",neutral:"Neutral",negative:"Negative",stress:"Stress test"},contrib:"Money you put in",
+ ayear:"{r}% a year (assumed)",need:"Needs {a}/month to reach the goal",covers:"Covers {p}% of the goal",
+ below:"{a} lower than neutral",fallat:"{p}% fall in month {m}, then {r}% a year",month:"Month {m}",
+ advt:"Change the assumptions",advd:"These yearly rates are assumptions for illustration. They are not forecasts and are not yet based on market history. Past performance does not guarantee future results.",
+ l_pos:"Positive % a year",l_neu:"Neutral % a year",l_neg:"Negative % a year",l_fall:"Stress test: sudden fall",l_fallm:"The fall happens in month",
+ simreset:"Reset assumptions",simlabel:"Illustration with assumed rates. Not a forecast. Taxes, fees and inflation are left out.",
+ explain:"Ask Saathi to explain this graph",explaining:"Saathi is reading the graph…",aigen:"AI-generated explanation of the numbers above. Not investment advice.",
+ chart:"Graph of {n} paths over {d}"});
+Object.assign(T.hi,{
+ t6:"निवेश सिम्युलेटर: ₹500 कितना बन सकता है?",
+ d6:"कोई राशि और समय चुनें। तीन रास्ते मानी गई सालाना दरों पर हैं, और एक झटका टेस्ट जिसमें बाजार अचानक गिरता है। लिखते ही ग्राफ बदलता है। कोई पैसा निवेश नहीं होता।",
+ l_lump:"एक बार की राशि (₹)",l_sip:"मासिक SIP (₹)",l_goal:"लक्ष्य राशि (₹, वैकल्पिक)",l_sipr:"मासिक SIP",l_dur:"कितने समय के लिए",
+ chips:["1 माह","3 माह","6 माह","1 साल","2 साल","3 साल","5 साल"],mo:"माह",mos:"माह",yr:"साल",yrs:"साल",ms:"मा",ys:"सा",
+ paid:"आपने डाले",neuv:"सामान्य रास्ते पर मूल्य",pl:"फायदा या नुकसान (सामान्य)",goalc:"लक्ष्य पूरा (सामान्य)",
+ names:{positive:"अच्छा",neutral:"सामान्य",negative:"कमज़ोर",stress:"झटका टेस्ट"},contrib:"आपके डाले पैसे",
+ ayear:"{r}% सालाना (माना गया)",need:"लक्ष्य के लिए {a}/माह चाहिए",covers:"लक्ष्य का {p}% पूरा",
+ below:"सामान्य से {a} कम",fallat:"महीने {m} में {p}% गिरावट, फिर {r}% सालाना",month:"महीना {m}",
+ advt:"मान्यताएँ बदलें",advd:"ये सालाना दरें सिर्फ उदाहरण के लिए मानी गई हैं। ये भविष्यवाणी नहीं हैं और अभी बाजार के इतिहास पर आधारित नहीं हैं। पिछला प्रदर्शन भविष्य की गारंटी नहीं है।",
+ l_pos:"अच्छा % सालाना",l_neu:"सामान्य % सालाना",l_neg:"कमज़ोर % सालाना",l_fall:"झटका टेस्ट: अचानक गिरावट",l_fallm:"गिरावट इस महीने में",
+ simreset:"मान्यताएँ रीसेट करें",simlabel:"मानी गई दरों पर एक उदाहरण। यह भविष्यवाणी नहीं है। टैक्स, फीस और महँगाई शामिल नहीं।",
+ explain:"साथी से यह ग्राफ समझें",explaining:"साथी ग्राफ पढ़ रहा है…",aigen:"ऊपर के आँकड़ों की AI से लिखी व्याख्या। निवेश सलाह नहीं।",
+ chart:"{d} में {n} रास्तों का ग्राफ"});
+
+const S=window.SaathiSim,CHIPS=[1,3,6,12,24,36,60],SKEYS=["positive","neutral","negative","stress"];
+const SCOL={positive:"var(--pos)",neutral:"var(--neu)",negative:"var(--neg)",stress:"var(--str)"};
+let simX=null,simR=null,fallTouched=false,explainSeq=0;
+const rsr=n=>(n<0?"−":"")+"₹"+Math.round(Math.abs(n)).toLocaleString("en-IN");
+const rsC=v=>{const a=Math.abs(v),f=(x,d)=>x.toFixed(d).replace(/\.0$/,"");
+  return "₹"+(a>=1e7?f(v/1e7,a>=1e8?0:1)+" Cr":a>=1e5?f(v/1e5,a>=1e6?0:1)+" L":a>=1e3?f(v/1e3,a>=1e4?0:1)+"k":Math.round(v));};
+const fmt=(s,o)=>s.replace(/\{(\w+)\}/g,(_,k)=>o[k]);
+function dur(m){const y=Math.floor(m/12),r=m%12,p=[];
+  if(y)p.push(y+" "+(y===1?t("yr"):t("yrs")));if(r)p.push(r+" "+(r===1?t("mo"):t("mos")));return p.join(" ");}
+
+function simInputs(){
+  const n=id=>{const v=$(id).value.trim();return v===""?0:Number(v);},g=$("x_goal").value.trim();
+  return {initial:n("x_lump"),monthly_sip:n("x_sip"),months:+$("r_dur").value,goal:g===""||Number(g)===0?null:Number(g),
+    rates:{positive:n("x_pos"),neutral:n("x_neu"),negative:n("x_neg")},fall_pct:+$("r_fall").value,fall_month:+$("r_fallm").value};
+}
+function simUpdate(){
+  const m=+$("r_dur").value;
+  $("r_fallm").max=m;if(!fallTouched||+$("r_fallm").value>m)$("r_fallm").value=S.defaultFallMonth(m);
+  $("v_dur").textContent=dur(m);$("v_fall").textContent=$("r_fall").value+"%";$("v_fallm").textContent=$("r_fallm").value;
+  $("v_sip").textContent=rsr(+$("x_sip").value||0);
+  $("chips").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.m===m));
+  explainSeq++;$("simsay").innerHTML="";            // an old explanation would describe old numbers
+  simX=simInputs();const err=S.validate(simX);
+  $("simerr").textContent=err||"";
+  if(err){simR=null;$("simchart").innerHTML="";$("simstats").innerHTML="";$("sccards").innerHTML="";$("explain").disabled=true;return;}
+  simR=S.scenarios(simX);$("explain").disabled=!AI;
+  simRender();
+}
+function simRender(){
+  if(!simR)return;
+  const x=simX,r=simR,n=r.scenarios.neutral,cls=v=>v>=0?"gain":"loss";
+  const st=[[t("paid"),rsr(r.total_invested),""],[t("neuv"),rsr(n.future_value),""],
+    [t("pl"),rsr(n.profit)+` (${n.return_pct>=0?"+":""}${n.return_pct}%)`,cls(n.profit)]];
+  if(x.goal)st.push([t("goalc"),n.goal.completion_pct+"%",n.goal.reached?"gain":""]);
+  $("simstats").innerHTML=st.map(([k,v,c])=>`<div class="stat"><span>${esc(k)}</span><strong class="${c}">${esc(v)}</strong></div>`).join("");
+  $("sccards").innerHTML=SKEYS.map(k=>{const s=r.scenarios[k];
+    let h=`<div class="card" style="border-left-color:${SCOL[k]}"><b>${esc(t("names")[k])}</b><strong>${rsr(s.future_value)}</strong>`;
+    h+=k==="stress"?`<div>${esc(fmt(t("fallat"),{p:s.fall_pct,m:s.fall_month,r:s.annual_rate_pct}))}</div><div class="loss">${esc(fmt(t("below"),{a:rsr(Math.abs(s.effect))}))}</div>`
+      :`<div>${esc(fmt(t("ayear"),{r:s.annual_rate_pct}))}</div><div class="${cls(s.profit)}">${rsr(s.profit)} (${s.return_pct>=0?"+":""}${s.return_pct}%)</div>`;
+    if(x.goal){h+=`<div>${esc(fmt(t("covers"),{p:s.goal.completion_pct}))}</div>`;
+      if(k!=="stress")h+=`<div>${esc(fmt(t("need"),{a:rsr(s.required_monthly)}))}</div>`;}
+    return h+"</div>";}).join("");
+  $("simleg").innerHTML=`<span class="key"><i class="dash" style="border-color:var(--con)"></i>${esc(t("contrib"))}</span>`+
+    SKEYS.map(k=>`<span class="key"><i class="${k==="stress"?"dash":""}" style="border-color:${SCOL[k]}"></i>${esc(t("names")[k])}</span>`).join("");
+  drawSim();
+}
+let hoverM=null;
+function drawSim(){
+  const svg=$("simchart"),W=Math.round(Math.max(320,Math.min(640,svg.clientWidth||640))),H=W<500?240:260;  // text stays readable on phones
+  svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+  const r=simR,N=simX.months,L=58,R=14,Tp=12,B=28,sc=r.scenarios;
+  const all=[...r.contributions,...SKEYS.flatMap(k=>sc[k].values)],top=Math.max(...all)*1.08||1;
+  const e=10**Math.floor(Math.log10(top/4)),gs=[1,2,2.5,5,10].map(v=>v*e).find(v=>top/v<=5)||e*10;
+  const max=Math.ceil(top/gs)*gs;
+  const X=m=>L+m*(W-L-R)/N,Y=v=>Tp+(1-v/max)*(H-Tp-B);
+  let g="";
+  for(let v=0;v<=max+1e-9;v+=gs)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" style="stroke:var(--line)"/><text x="${L-6}" y="${(Y(v)+4).toFixed(1)}" text-anchor="end" font-size="11" style="fill:var(--muted)">${rsC(v)}</text>`;
+  const xs=[1,2,3,6,12,24,60,120].find(s=>N/s<=6)||120;
+  for(let m=0;m<=N;m+=xs)g+=`<text x="${X(m).toFixed(1)}" y="${H-8}" text-anchor="middle" font-size="11" style="fill:var(--muted)">${xs>=12?m/12+t("ys"):m+t("ms")}</text>`;
+  const pl=(vals,col,dash,w)=>`<polyline points="${vals.map((v,i)=>X(i).toFixed(1)+","+Y(v).toFixed(1)).join(" ")}" fill="none" style="stroke:${col}" stroke-width="${w}" ${dash?'stroke-dasharray="6 4"':""} stroke-linejoin="round"/>`;
+  g+=pl(r.contributions,"var(--con)",true,2);
+  ["negative","positive","neutral"].forEach(k=>g+=pl(sc[k].values,SCOL[k],false,k==="neutral"?3:2.2));
+  g+=pl(sc.stress.values,SCOL.stress,true,2.2);
+  const fm=sc.stress.fall_month;
+  g+=`<circle cx="${X(fm).toFixed(1)}" cy="${Y(sc.stress.values[fm]).toFixed(1)}" r="4.5" style="fill:var(--str)"/>`;
+  if(simX.goal&&simX.goal<=max)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(simX.goal).toFixed(1)}" y2="${Y(simX.goal).toFixed(1)}" style="stroke:var(--gold)" stroke-dasharray="2 4" stroke-width="2"/>`;
+  g+=`<g id="hov" style="display:none"><line id="hl" y1="${Tp}" y2="${H-B}" style="stroke:var(--muted)"/>${SKEYS.map(k=>`<circle id="hd_${k}" r="4" style="fill:${SCOL[k]}"/>`).join("")}</g>`;
+  svg.innerHTML=g;svg.setAttribute("tabindex","0");
+  svg.setAttribute("aria-label",fmt(t("chart"),{n:4,d:dur(N)})+". "+SKEYS.map(k=>t("names")[k]+" "+rsr(sc[k].future_value)).join(", "));
+  svg._geo={X,Y,N,W,L,R};
+  if(hoverM!==null)showHover(Math.min(hoverM,N));
+}
+function showHover(m){
+  const svg=$("simchart"),geo=svg._geo;if(!geo||!simR)return;hoverM=m;
+  const sc=simR.scenarios,x=geo.X(m);
+  $("hov").style.display="";$("hl").setAttribute("x1",x);$("hl").setAttribute("x2",x);
+  SKEYS.forEach(k=>{const c=$("hd_"+k);c.setAttribute("cx",x);c.setAttribute("cy",geo.Y(sc[k].values[m]));});
+  const tip=$("tip"),inv=simR.contributions[m];
+  tip.innerHTML=`<b>${esc(fmt(t("month"),{m}))}</b>${esc(t("contrib"))}: ${rsr(inv)}<br>`+
+    SKEYS.map(k=>`<span style="color:${SCOL[k]}">●</span> ${esc(t("names")[k])}: ${rsr(sc[k].values[m])}`).join("<br>");
+  tip.hidden=false;
+  const w=svg.getBoundingClientRect().width,px=x/geo.W*w;
+  tip.style.left=(px>w/2?px-tip.offsetWidth-12:px+12)+"px";
+}
+function hideHover(){hoverM=null;$("tip").hidden=true;const h=$("hov");if(h)h.style.display="none";}
+function hoverAt(e){const svg=$("simchart"),geo=svg._geo;if(!geo)return;const b=svg.getBoundingClientRect();
+  const x=(e.clientX-b.left)*geo.W/b.width;showHover(Math.max(0,Math.min(geo.N,Math.round((x-geo.L)/(geo.W-geo.L-geo.R)*geo.N))));}
+$("simchart").addEventListener("pointermove",hoverAt);$("simchart").addEventListener("pointerdown",hoverAt);
+$("simchart").addEventListener("pointerleave",hideHover);$("simchart").addEventListener("blur",hideHover);
+$("simchart").addEventListener("keydown",e=>{if(!simR)return;const N=simX.months;
+  if(e.key==="ArrowRight"||e.key==="ArrowLeft"){e.preventDefault();showHover(Math.max(0,Math.min(N,(hoverM??-1)+(e.key==="ArrowRight"?1:-1))));}
+  if(e.key==="Escape")hideHover();});
+
+function simDefaults(){$("x_pos").value=S.DEFAULT_RATES.positive;$("x_neu").value=S.DEFAULT_RATES.neutral;$("x_neg").value=S.DEFAULT_RATES.negative;
+  $("r_fall").value=S.DEFAULT_FALL_PCT;fallTouched=false;}
+function simLabels(){
+  ["t6","d6","l_lump","l_sip","l_goal","l_sipr","l_dur","advt","advd","l_pos","l_neu","l_neg","l_fall","l_fallm","simreset","simlabel","explain"].forEach(k=>$(k).textContent=t(k));
+  $("chips").innerHTML=CHIPS.map((m,i)=>`<button type="button" data-m="${m}">${esc(t("chips")[i])}</button>`).join("");
+  $("chips").querySelectorAll("button").forEach(b=>b.onclick=()=>{$("r_dur").value=b.dataset.m;simUpdate();});
+  simUpdate();
+}
+const _labels=labels;labels=function(){_labels();simLabels();};
+const _banner=banner;banner=function(){_banner();$("explain").disabled=!AI||!simR;};
+["x_lump","x_goal","x_pos","x_neu","x_neg","r_dur","r_fall"].forEach(id=>$(id).addEventListener("input",simUpdate));
+$("x_sip").addEventListener("input",()=>{const v=+$("x_sip").value;if(v>=100&&v<=25000)$("r_sip").value=v;simUpdate();});
+$("r_sip").addEventListener("input",()=>{$("x_sip").value=$("r_sip").value;simUpdate();});
+$("r_fallm").addEventListener("input",()=>{fallTouched=true;simUpdate();});
+$("simreset").onclick=()=>{simDefaults();simUpdate();};
+let simRz;window.addEventListener("resize",()=>{clearTimeout(simRz);simRz=setTimeout(()=>simR&&drawSim(),100);});
+$("explain").onclick=async()=>{
+  if(!simR)return;const seq=++explainSeq,x=simX;
+  $("explain").disabled=true;$("simsay").innerHTML=`<p class="muted">${esc(t("explaining"))}</p>`;
+  try{const j=await post("/api/simulator/scenarios",{initial:x.initial,monthly_sip:x.monthly_sip,period:"custom",months:x.months,goal:x.goal,
+      rates:x.rates,stress:{fall_pct:x.fall_pct,month:x.fall_month},lang,explain:true});
+    if(seq===explainSeq)$("simsay").innerHTML=`<div class="say">${esc(j.explanation)}</div><div class="tag">${esc(t("aigen"))}</div>`;}
+  catch(e){if(seq===explainSeq)$("simsay").innerHTML=`<div class="err">⚠ ${esc(e.message)}</div>`;}
+  finally{if(seq===explainSeq)$("explain").disabled=!AI||!simR;}
+};
+simDefaults();simLabels();
+// One server check on load: the browser maths must match the Python engine.
+post("/api/simulator/scenarios",{initial:simX.initial,monthly_sip:simX.monthly_sip,period:"custom",months:simX.months,rates:simX.rates,
+  stress:{fall_pct:simX.fall_pct,month:simX.fall_month}}).then(j=>{
+  const d=Math.abs(j.scenarios.neutral.future_value-simR.scenarios.neutral.future_value);
+  if(d>0.011)console.warn("Simulator mismatch between browser and server:",d);}).catch(()=>{});
+</script>
+<script>
+/* F6 goal tracker. The server computes every figure (goal_tracker.py); this only shows them in the chosen language. */
+Object.assign(T.en,{
+ t7:"My goals",d7:"Save for something real. Saathi shows how far you are, when you could get there and what it would take. Projections use the same assumed rates as the simulator above.",
+ gft:"Add a goal",gfe:"Edit goal",lg_type:"Type of goal",lg_name:"Name",lg_target:"Target amount (₹)",lg_saved:"Already saved for it (₹)",
+ lg_date:"Target date",lg_monthly:"Adding each month (₹)",lg_comfort:"How do market falls feel? (optional)",gsave:"Save goal",gcancel:"Cancel",
+ comfort:["Prefer not to say","1: very nervous","2: nervous","3: okay","4: calm","5: very calm"],
+ types:{vacation:"Vacation",vehicle:"Vehicle",higher_education:"Higher education",house:"House",emergency:"Emergency savings",long_term_wealth:"Long-term wealth",custom:"Something else"},
+ st:{on_track:"On track",behind:"Needs a boost",reached:"Reached",date_passed:"Date passed"},
+ of:"{s} of {t} saved ({p}%)",rem:"Still to save",left:"Time left",byd:"Likely by the date",need:"Needed each month",when:"Reached around",never:"Not within 40 years",
+ path:{savings:"savings",neutral:"neutral",positive:"positive",negative:"negative"},pathT:{savings:"Savings"},
+ sw_on:"At {m} a month, the {p} path reaches about {v} by {d}. That covers your goal.",
+ sw_be:"At {m} a month, the {p} path reaches about {v} by {d}, which is {g} short.",
+ sw_re:"You have already saved enough for this goal. Well done.",sw_dp:"The target date has passed. Pick a new date to see a fresh plan.",
+ sg:{more_monthly:"Add {extra} more a month ({amount} in total) to reach it on time.",more_time:"Or keep going as you are and reach it around {date}.",
+  too_far:"At this pace it would take more than {years} years.",down_payment:"A smaller first goal: a {share_pct}% down payment of {target} needs {monthly} a month.",
+  honest_big:"To be honest, {monthly} a month alone will not get there in time. That is normal for a big goal, and a smaller first step is easier to reach.",
+  new_date:"Pick a new target date to see a fresh plan."},
+ ed:{short_goal_savings:"Money you need within 3 years is safest in an FD, RD or liquid savings, so this goal is shown as savings, not market investing. Market values can fall just when you need the money.",
+  emergency_savings:"An emergency fund must be easy to reach and should not fall in value, so it is shown as savings (FD, RD or liquid savings), not market investing.",
+  mix_is_fine:"For a long goal, some market investing can help, but you do not have to put it all in the market. Keeping part in an FD or RD is fine.",
+  low_comfort:"You said market falls make you nervous. Start small with Rung 1 and move up only when you feel ready."},
+ gedit:"Edit",gdel:"Delete",gdelq:"Delete the goal \"{n}\"?",gexp:"Ask Saathi about this goal",nogoals:"No goals yet. Add your first one below.",
+ glabel:"Savings path: {s}% a year assumed. Market paths: {p}%, {n}% and {g}% a year assumed. Illustration, not a forecast. Taxes, fees and inflation are left out."});
+Object.assign(T.hi,{
+ t7:"मेरे लक्ष्य",d7:"किसी असली चीज़ के लिए बचत करें। साथी दिखाता है कि आप कितनी दूर हैं, कब पहुँच सकते हैं और क्या करना होगा। अनुमान ऊपर के सिम्युलेटर वाली मानी गई दरों से हैं।",
+ gft:"लक्ष्य जोड़ें",gfe:"लक्ष्य बदलें",lg_type:"लक्ष्य का प्रकार",lg_name:"नाम",lg_target:"लक्ष्य राशि (₹)",lg_saved:"इसके लिए पहले से बचाए (₹)",
+ lg_date:"लक्ष्य की तारीख",lg_monthly:"हर महीने जोड़ रहे (₹)",lg_comfort:"बाजार गिरने पर कैसा लगता है? (वैकल्पिक)",gsave:"लक्ष्य सेव करें",gcancel:"रद्द करें",
+ comfort:["नहीं बताना","1: बहुत घबराहट","2: घबराहट","3: ठीक","4: शांत","5: बहुत शांत"],
+ types:{vacation:"छुट्टी",vehicle:"गाड़ी",higher_education:"उच्च शिक्षा",house:"घर",emergency:"आपातकालीन बचत",long_term_wealth:"लंबी अवधि की संपत्ति",custom:"कुछ और"},
+ st:{on_track:"सही राह पर",behind:"थोड़ा और चाहिए",reached:"पूरा हुआ",date_passed:"तारीख निकल गई"},
+ of:"{t} में से {s} बचाए ({p}%)",rem:"अभी बचाना है",left:"बचा समय",byd:"तारीख तक संभावित",need:"हर महीने चाहिए",when:"लगभग कब पूरा",never:"40 साल में नहीं",
+ path:{savings:"बचत",neutral:"सामान्य",positive:"अच्छा",negative:"कमज़ोर"},pathT:{savings:"बचत"},
+ sw_on:"{m} हर महीने पर, {p} रास्ता {d} तक लगभग {v} तक पहुँचता है। यह आपके लक्ष्य के लिए काफी है।",
+ sw_be:"{m} हर महीने पर, {p} रास्ता {d} तक लगभग {v} तक पहुँचता है, जो {g} कम है।",
+ sw_re:"आपने इस लक्ष्य के लिए काफी बचा लिया है। बहुत बढ़िया।",sw_dp:"लक्ष्य की तारीख निकल गई है। नई योजना देखने के लिए नई तारीख चुनें।",
+ sg:{more_monthly:"समय पर पहुँचने के लिए हर महीने {extra} और जोड़ें (कुल {amount})।",more_time:"या ऐसे ही चलते रहें और लगभग {date} तक पहुँचें।",
+  too_far:"इस रफ्तार से {years} साल से ज़्यादा लगेंगे।",down_payment:"एक छोटा पहला लक्ष्य: {share_pct}% डाउन पेमेंट यानी {target}, इसके लिए {monthly} हर महीने चाहिए।",
+  honest_big:"सच कहें तो सिर्फ {monthly} हर महीने से यह समय पर नहीं होगा। बड़े लक्ष्य में ऐसा होना आम है, और छोटा पहला कदम आसान होता है।",
+  new_date:"नई योजना देखने के लिए नई लक्ष्य तारीख चुनें।"},
+ ed:{short_goal_savings:"3 साल के अंदर चाहिए पैसा FD, RD या लिक्विड बचत में सबसे सुरक्षित है, इसलिए यह लक्ष्य बचत के रूप में दिखाया है, बाजार निवेश के रूप में नहीं। ज़रूरत के समय ही बाजार गिर सकता है।",
+  emergency_savings:"आपातकालीन फंड आसानी से मिलना चाहिए और उसका मूल्य नहीं गिरना चाहिए, इसलिए यह बचत (FD, RD या लिक्विड बचत) के रूप में दिखाया है, बाजार निवेश के रूप में नहीं।",
+  mix_is_fine:"लंबे लक्ष्य में कुछ बाजार निवेश मदद कर सकता है, पर सारा पैसा बाजार में डालना ज़रूरी नहीं। कुछ हिस्सा FD या RD में रखना ठीक है।",
+  low_comfort:"आपने बताया कि बाजार गिरने से घबराहट होती है। सीढ़ी 1 से छोटा शुरू करें और तैयार महसूस होने पर ही आगे बढ़ें।"},
+ gedit:"बदलें",gdel:"हटाएँ",gdelq:"लक्ष्य \"{n}\" हटाएँ?",gexp:"इस लक्ष्य के बारे में साथी से पूछें",nogoals:"अभी कोई लक्ष्य नहीं। नीचे पहला जोड़ें।",
+ glabel:"बचत रास्ता: {s}% सालाना माना गया। बाजार रास्ते: {p}%, {n}% और {g}% सालाना माने गए। उदाहरण है, भविष्यवाणी नहीं। टैक्स, फीस और महँगाई शामिल नहीं।"});
+
+const GTYPES=["vacation","vehicle","higher_education","house","emergency","long_term_wealth","custom"];
+const GCOL={savings:"var(--neu)",positive:"var(--pos)",neutral:"var(--neu)",negative:"var(--neg)"};
+let G=[],gEditing=null,gRates=null;
+const gdate=iso=>new Date(iso+"T00:00:00").toLocaleDateString(lang==="hi"?"hi-IN":"en-IN",{month:"short",year:"numeric"});
+function gQuery(){                                  // the simulator's assumed rates, when they are valid
+  const r=simX&&!S.validate(simX)?simX.rates:S.DEFAULT_RATES;
+  return `positive=${r.positive}&neutral=${r.neutral}&negative=${r.negative}`;
+}
+async function loadGoals(){
+  try{const r=await fetch("/api/goals?"+gQuery()),j=await r.json();if(!r.ok)throw new Error(j.error||"Request failed");
+    G=j.goals;gRates=j.goals[0]?.assumptions.rates||{...S.DEFAULT_RATES,savings:6,...ratesFromQuery()};$("gerr").textContent="";renderGoals();}
+  catch(e){$("gerr").textContent="⚠ "+e.message;}
+}
+function ratesFromQuery(){return Object.fromEntries(gQuery().split("&").map(p=>{const[k,v]=p.split("=");return[k,+v];}));}
+function goalChart(p){
+  const W=Math.round(Math.max(300,Math.min(640,($("glist").clientWidth||670)-30))),H=W<500?200:190;  // readable on phones
+  const L=58,R=14,Tp=10,B=26,N=p.progress.months_left,keys=Object.keys(p.paths);
+  const all=[...p.contributions,...keys.flatMap(k=>p.paths[k].values),p.target],top=Math.max(...all)*1.08||1;
+  const e=10**Math.floor(Math.log10(top/4)),gs=[1,2,2.5,5,10].map(v=>v*e).find(v=>top/v<=5)||e*10,max=Math.ceil(top/gs)*gs;
+  const X=m=>L+m*(W-L-R)/N,Y=v=>Tp+(1-v/max)*(H-Tp-B);
+  let g="";
+  for(let v=0;v<=max+1e-9;v+=gs)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" style="stroke:var(--line)"/><text x="${L-6}" y="${(Y(v)+4).toFixed(1)}" text-anchor="end" font-size="11" style="fill:var(--muted)">${rsC(v)}</text>`;
+  const xs=[1,2,3,6,12,24,60,120].find(s=>N/s<=6)||120;
+  for(let m=0;m<=N;m+=xs)g+=`<text x="${X(m).toFixed(1)}" y="${H-7}" text-anchor="middle" font-size="11" style="fill:var(--muted)">${xs>=12?m/12+t("ys"):m+t("ms")}</text>`;
+  const pl=(vals,col,dash,w)=>`<polyline points="${vals.map((v,i)=>X(i).toFixed(1)+","+Y(v).toFixed(1)).join(" ")}" fill="none" style="stroke:${col}" stroke-width="${w}" ${dash?'stroke-dasharray="6 4"':""} stroke-linejoin="round"/>`;
+  g+=`<line x1="${L}" x2="${W-R}" y1="${Y(p.target).toFixed(1)}" y2="${Y(p.target).toFixed(1)}" style="stroke:var(--gold)" stroke-dasharray="2 4" stroke-width="2"/>`;
+  g+=pl(p.contributions,"var(--con)",true,2);
+  ["negative","positive","neutral","savings"].filter(k=>p.paths[k]).forEach(k=>g+=pl(p.paths[k].values,GCOL[k],false,k===p.main?3:2.2));
+  const nm=k=>k==="savings"?t("pathT").savings:t("names")[k];
+  const leg=`<span class="key"><i class="dash" style="border-color:var(--con)"></i>${esc(t("contrib"))}</span>`+
+    keys.map(k=>`<span class="key"><i style="border-color:${GCOL[k]}"></i>${esc(nm(k))}</span>`).join("")+
+    `<span class="key"><i class="dash" style="border-color:var(--gold)"></i>${esc(t("l_goal").replace(/ \(.*\)/,""))}</span>`;
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(p.name)}">${g}</svg><div class="legend">${leg}</div>`;
+}
+function goalCard(p){
+  const pr=p.progress,st=p.status,main=p.main,f=(s,o)=>esc(fmt(s,o));
+  let h=`<div class="goal" data-id="${esc(p.id)}"><h3>${esc(p.name)} <span class="pill">${esc(t("types")[p.type])}</span><span class="status ${st}">${esc(t("st")[st])}</span></h3>`;
+  h+=`<div class="gbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100,pr.completion_pct)}"><i style="width:${Math.min(100,pr.completion_pct)}%"></i></div>`;
+  h+=`<div class="legend">${f(t("of"),{s:rsr(pr.saved),t:rsr(pr.target),p:pr.completion_pct})}</div><div class="stats">`;
+  const stat=(k,v)=>`<div class="stat"><span>${esc(t(k))}</span><strong>${esc(v)}</strong></div>`;
+  h+=stat("rem",rsr(pr.remaining))+stat("left",pr.months_left?dur(pr.months_left):"0");
+  if(p.projected_value!==null)h+=stat("byd",rsr(p.projected_value))+stat("need",rsr(p.monthly_needed[main]));
+  if(st!=="reached")h+=stat("when",p.projected_completion?gdate(p.projected_completion.date):t("never"));
+  h+=`</div>`;
+  const words={on_track:"sw_on",behind:"sw_be",reached:"sw_re",date_passed:"sw_dp"}[st];
+  h+=`<div class="say">${f(t(words),{m:rsr(p.monthly),p:t("path")[main],v:rsr(p.projected_value||0),d:gdate(p.target_date),g:rsr(Math.max(0,p.target-(p.projected_value||0)))})}</div>`;
+  if(Object.keys(p.paths).length)h+=goalChart(p);
+  if(p.suggestions.length)h+=`<ul>${p.suggestions.map(s=>`<li>${f(t("sg")[s.kind],{...s,extra:rsr(s.extra||0),amount:rsr(s.amount||0),target:rsr(s.target||0),monthly:rsr(s.monthly||0),date:s.date?gdate(s.date):""})}</li>`).join("")}</ul>`;
+  h+=p.education.map(e=>`<div class="edu">${esc(t("ed")[e.kind])}</div>`).join("");
+  h+=`<div class="row" style="margin-top:8px"><button class="alt" data-act="edit">${esc(t("gedit"))}</button><button class="alt" data-act="del">${esc(t("gdel"))}</button>`+
+     `<button class="alt" data-act="explain" ${AI?"":"disabled"}>${esc(t("gexp"))}</button></div><div class="gsay"></div></div>`;
+  return h;
+}
+function renderGoals(){
+  $("glist").innerHTML=G.length?G.map(goalCard).join(""):`<p class="muted">${esc(t("nogoals"))}</p>`;
+  if(!G.length)$("gform").open=true;
+  const r=gRates||{...S.DEFAULT_RATES,savings:6};
+  $("glabel").textContent=fmt(t("glabel"),{s:r.savings,p:r.positive,n:r.neutral,g:r.negative});
+  $("glist").querySelectorAll(".goal").forEach(card=>{const p=G.find(x=>x.id===card.dataset.id);
+    card.querySelector('[data-act="edit"]').onclick=()=>gEdit(p);
+    card.querySelector('[data-act="del"]').onclick=async()=>{if(!confirm(fmt(t("gdelq"),{n:p.name})))return;
+      const r=await fetch("/api/goals/"+encodeURIComponent(p.id),{method:"DELETE"});if(!r.ok){$("gerr").textContent="⚠ "+(await r.json()).error;return;}
+      if(gEditing===p.id)gReset();loadGoals();};
+    card.querySelector('[data-act="explain"]').onclick=async e=>{const b=e.target,say=card.querySelector(".gsay");b.disabled=true;
+      say.innerHTML=`<p class="muted">${esc(t("explaining"))}</p>`;
+      try{const j=await post("/api/goals/"+encodeURIComponent(p.id)+"/explain",{lang,rates:ratesFromQuery()});
+        say.innerHTML=`<div class="say">${esc(j.explanation)}</div><div class="tag">${esc(t("aigen"))}</div>`;}
+      catch(err){say.innerHTML=`<div class="err">⚠ ${esc(err.message)}</div>`;}finally{b.disabled=!AI;}};
+  });
+}
+function gEdit(p){gEditing=p.id;$("g_type").value=p.type;$("g_name").value=p.name;$("g_target").value=p.target;$("g_saved").value=p.saved;
+  $("g_date").value=p.target_date;$("g_monthly").value=p.monthly;$("g_comfort").value=p.comfort||"";
+  $("gft").textContent=t("gfe");$("gcancel").hidden=false;$("gform").open=true;$("gform").scrollIntoView({behavior:"smooth",block:"center"});}
+function gReset(){gEditing=null;$("gf").reset();$("g_saved").value=0;$("g_monthly").value=500;$("gft").textContent=t("gft");$("gcancel").hidden=true;}
+$("gf").onsubmit=async e=>{
+  e.preventDefault();$("gerr").textContent="";
+  const body={type:$("g_type").value,name:$("g_name").value,target:$("g_target").value,saved:$("g_saved").value||0,
+    target_date:$("g_date").value,monthly:$("g_monthly").value||0,comfort:$("g_comfort").value||null};
+  try{const r=await fetch("/api/goals"+(gEditing?"/"+encodeURIComponent(gEditing):""),{method:gEditing?"PUT":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+    const j=await r.json();if(!r.ok)throw new Error(j.error||"Request failed");gReset();$("gform").open=false;await loadGoals();}
+  catch(err){$("gerr").textContent="⚠ "+err.message;}
+};
+$("gcancel").onclick=()=>{gReset();$("gform").open=false;};
+function goalLabels(){
+  ["t7","d7","lg_type","lg_name","lg_target","lg_saved","lg_date","lg_monthly","lg_comfort","gsave","gcancel"].forEach(k=>$(k).textContent=t(k));
+  $("gft").textContent=t(gEditing?"gfe":"gft");
+  const ty=$("g_type").value,co=$("g_comfort").value;
+  $("g_type").innerHTML=GTYPES.map(k=>`<option value="${k}">${esc(t("types")[k])}</option>`).join("");$("g_type").value=ty||"vacation";
+  $("g_comfort").innerHTML=t("comfort").map((s,i)=>`<option value="${i||""}">${esc(s)}</option>`).join("");$("g_comfort").value=co;
+  const n=new Date();n.setMonth(n.getMonth()+1);$("g_date").min=n.toISOString().slice(0,10);
+  renderGoals();
+}
+const _labels2=labels;labels=function(){_labels2();goalLabels();};
+const _banner2=banner;banner=function(){_banner2();if(G.length)renderGoals();};
+let gWz;window.addEventListener("resize",()=>{clearTimeout(gWz);gWz=setTimeout(()=>G.length&&renderGoals(),150);});
+let gRz;["x_pos","x_neu","x_neg"].forEach(id=>$(id).addEventListener("input",()=>{clearTimeout(gRz);gRz=setTimeout(loadGoals,400);}));
+$("simreset").addEventListener("click",()=>setTimeout(loadGoals,0));
+goalLabels();loadGoals();
+</script>
+<script>
+/* F7 how much should I invest, F8 spending mirror, F9 Saathi Sunday. Every figure comes from the server's code;
+   the AI only writes the style name and the notes, and only when the user asks. */
+Object.assign(T.en.cat,{luxury_goods:"Luxury items",vehicle:"Vehicle extras",dining_out:"Eating out",gadgets:"Gadgets",speculative_transfer:"Betting and crypto apps"});
+Object.assign(T.hi.cat,{luxury_goods:"लग्ज़री सामान",vehicle:"गाड़ी का खर्च",dining_out:"बाहर खाना",gadgets:"गैजेट",speculative_transfer:"सट्टा और क्रिप्टो ऐप"});
+Object.assign(T.en,{
+ afft:"How much should I invest?",affd:"Saathi keeps your safety fund first and never plans your whole surplus. Numbers are filled from your statement if you analysed one; you can also type them.",
+ la_income:"Monthly income (₹)",la_exp:"Monthly spending (₹)",la_ess:"Of which essential (₹, optional)",la_com:"Other monthly commitments (₹)",
+ la_em:"Emergency savings you already have (₹)",la_extra:"Extra from trimming spending (₹)",a_go:"Work it out",a_fill:"Use my statement numbers",
+ a_sur:"Left over each month",a_safe:"Safety fund first",a_safe_ok:"Already in place",a_free:"Kept free for surprises",a_range:"You can comfortably put towards goals",
+ a_per:"/month",a_th:["Goal","Needs each month","Plan suggests","Still short",""],
+ fit:{comfortable:"Comfortable",stretch:"A stretch",hard:"Hard in this time",no_room:"No room yet",reached:"Reached",date_passed:"Date passed"},
+ a_hard:"{n} looks hard in this timeframe: it needs {r} a month, {g} more than the top of what you can comfortably put in.",
+ a_at:"At {h} a month it would be reached around {d}.",a_never:"At {h} a month it would take more than 40 years.",
+ a_noroom:"There is no money left over each month yet, so Saathi does not suggest saving towards goals right now. Trimming spending (below) can help.",
+ a_nogoals:"Add a goal above to see what it needs against what you can afford.",
+ a_rules:"How Saathi works this out: a missing safety fund (3 months of essential spending) is rebuilt first, within about a year, using at most half of what is left over. 30% always stays free. Emergency funds are planned first, then the goal with the nearest date.",
+ t8:"Spending mirror",d8:"See where your lifestyle money goes, and what a small trim could do for a goal. This is budgeting help, not investment advice.",
+ mconst:"I agree to let Saathi analyse my spending (separate from reading my transactions above)",lm_goal:"Link to a goal (optional)",nogoal:"No goal",
+ mgo:"Show my spending mirror",mworking:"Saathi is reading your spending…",
+ src:{sample:"Using the sample statement.",last_analysed:"Using the statement you analysed above.",uploaded:"Using your uploaded statement."},
+ m_life:"Lifestyle spending",m_share:"Share of all spending",m_wk:"Of it on weekends",m_free:"Trimming your top three by 20–30% frees {a}–{b} a month.",
+ m_top:"Top three",m_slider:"What if you trimmed your top three by",m_frees:"That frees {a} a month.",
+ m_goalfx:"Your \"{n}\" goal would be reached {k} months sooner.",m_goalsame:"Your \"{n}\" goal date would not change much.",m_goalnever:"Your \"{n}\" goal is still more than 40 years away at this pace.",
+ m_use:"Use this in \"How much should I invest?\"",m_ess:"Rent, EMIs, bills, groceries, travel, health and education are never counted as freeable.",
+ t9:"Saathi Sunday",d9:"A short weekly check-in with one small step towards your goal. Uses your \"analyse my spending\" permission above.",
+ lw_goal:"Goal for this week (optional)",wgo:"Show this week's check-in",wworking:"Saathi is writing your check-in…",
+ w_spent:"Everyday spending this week",w_usual:"A usual week",w_diff:"Difference",w_step:"One small step:",w_stepx:"skip one {c} payment and add {a} to {g}.",
+ w_your:"your savings",w_goal:"\"{n}\" goal: {p}% saved, {q}% with this step.",w_week:"Week of {a} to {b}",w_basis:"Everyday spending only: rent, EMIs, bills and transfers are left out."});
+Object.assign(T.hi,{
+ afft:"मुझे कितना निवेश करना चाहिए?",affd:"साथी पहले आपका सुरक्षित फंड रखता है और कभी पूरी बचत की योजना नहीं बनाता। अगर आपने स्टेटमेंट पढ़वाया है तो आँकड़े वहीं से भरते हैं; आप खुद भी लिख सकते हैं।",
+ la_income:"मासिक आमदनी (₹)",la_exp:"मासिक खर्च (₹)",la_ess:"इसमें ज़रूरी खर्च (₹, वैकल्पिक)",la_com:"अन्य मासिक प्रतिबद्धताएँ (₹)",
+ la_em:"पहले से जमा आपातकालीन बचत (₹)",la_extra:"खर्च घटाकर बचा पैसा (₹)",a_go:"हिसाब लगाएँ",a_fill:"मेरे स्टेटमेंट के आँकड़े लें",
+ a_sur:"हर महीने बचत",a_safe:"पहले सुरक्षित फंड",a_safe_ok:"पहले से है",a_free:"अचानक खर्च के लिए खाली",a_range:"लक्ष्यों में आराम से डाल सकते हैं",
+ a_per:"/माह",a_th:["लक्ष्य","हर महीने चाहिए","योजना सुझाती है","अभी कम",""],
+ fit:{comfortable:"आराम से",stretch:"थोड़ा खिंचाव",hard:"इस समय में मुश्किल",no_room:"अभी जगह नहीं",reached:"पूरा हुआ",date_passed:"तारीख निकल गई"},
+ a_hard:"{n} इस समय में मुश्किल लगता है: इसके लिए {r} हर महीने चाहिए, जो आराम से डाल सकने वाली रकम से {g} ज़्यादा है।",
+ a_at:"{h} हर महीने पर यह लगभग {d} तक पूरा होगा।",a_never:"{h} हर महीने पर इसमें 40 साल से ज़्यादा लगेंगे।",
+ a_noroom:"अभी हर महीने कुछ नहीं बचता, इसलिए साथी अभी लक्ष्यों के लिए बचत नहीं सुझाता। नीचे खर्च घटाने से मदद मिल सकती है।",
+ a_nogoals:"यह देखने के लिए कि लक्ष्य को क्या चाहिए, ऊपर एक लक्ष्य जोड़ें।",
+ a_rules:"साथी ऐसे हिसाब लगाता है: अधूरा सुरक्षित फंड (3 महीने का ज़रूरी खर्च) पहले लगभग एक साल में भरा जाता है, बचत के आधे से ज़्यादा नहीं। 30% हमेशा खाली रहता है। पहले आपातकालीन फंड, फिर सबसे नज़दीकी तारीख वाला लक्ष्य।",
+ t8:"खर्च का आईना",d8:"देखें आपका लाइफस्टाइल पैसा कहाँ जाता है, और थोड़ी कटौती किसी लक्ष्य के लिए क्या कर सकती है। यह बजट मदद है, निवेश सलाह नहीं।",
+ mconst:"मैं साथी को अपने खर्च का विश्लेषण करने की अनुमति देता/देती हूँ (ऊपर लेनदेन पढ़ने से अलग)",lm_goal:"किसी लक्ष्य से जोड़ें (वैकल्पिक)",nogoal:"कोई लक्ष्य नहीं",
+ mgo:"मेरे खर्च का आईना दिखाएँ",mworking:"साथी आपका खर्च पढ़ रहा है…",
+ src:{sample:"सैंपल स्टेटमेंट से।",last_analysed:"ऊपर पढ़वाए गए आपके स्टेटमेंट से।",uploaded:"आपके अपलोड किए स्टेटमेंट से।"},
+ m_life:"लाइफस्टाइल खर्च",m_share:"कुल खर्च में हिस्सा",m_wk:"इसमें से वीकेंड पर",m_free:"अपने ऊपर के तीन खर्च 20–30% घटाने से हर महीने {a}–{b} बचते हैं।",
+ m_top:"ऊपर के तीन",m_slider:"अगर आप ऊपर के तीन खर्च इतना घटाएँ",m_frees:"इससे हर महीने {a} बचते हैं।",
+ m_goalfx:"आपका \"{n}\" लक्ष्य {k} महीने पहले पूरा होगा।",m_goalsame:"आपके \"{n}\" लक्ष्य की तारीख में ज़्यादा फर्क नहीं पड़ेगा।",m_goalnever:"इस रफ्तार से आपका \"{n}\" लक्ष्य अभी भी 40 साल से ज़्यादा दूर है।",
+ m_use:"इसे \"कितना निवेश करें?\" में इस्तेमाल करें",m_ess:"किराया, EMI, बिल, किराना, यात्रा, स्वास्थ्य और शिक्षा को कभी कटौती में नहीं गिना जाता।",
+ t9:"साथी संडे",d9:"हर हफ्ते एक छोटा चेक-इन और लक्ष्य की ओर एक छोटा कदम। ऊपर दी गई \"खर्च विश्लेषण\" अनुमति का इस्तेमाल करता है।",
+ lw_goal:"इस हफ्ते का लक्ष्य (वैकल्पिक)",wgo:"इस हफ्ते का चेक-इन दिखाएँ",wworking:"साथी आपका चेक-इन लिख रहा है…",
+ w_spent:"इस हफ्ते रोज़ का खर्च",w_usual:"आम हफ्ता",w_diff:"फर्क",w_step:"एक छोटा कदम:",w_stepx:"एक {c} भुगतान छोड़ें और {a} {g} में जोड़ें।",
+ w_your:"अपनी बचत",w_goal:"\"{n}\" लक्ष्य: {p}% बचा, इस कदम से {q}%।",w_week:"{a} से {b} का हफ्ता",w_basis:"सिर्फ रोज़ का खर्च: किराया, EMI, बिल और ट्रांसफर शामिल नहीं।"});
+
+const cname=c=>t("cat")[c]||c;
+const ddate=iso=>new Date(iso+"T00:00:00").toLocaleDateString(lang==="hi"?"hi-IN":"en-IN",{day:"numeric",month:"short"});
+let MIR=null,WK=null,AFF=null,mTrim=25,mFx=null,mFxSeq=0;
+
+/* ---------- F7 */
+function affFill(){if(!A)return;$("a_income").value=A.avg_income;$("a_exp").value=A.avg_outflow;$("a_ess").value=A.essential_monthly;$("a_em").value=A.latest_balance;}   // the analysis counts the account balance as the safety fund
+async function affGo(){
+  $("a_err").textContent="";
+  if(!$("a_income").value&&A)affFill();
+  const v=id=>$(id).value.trim(),body={income:v("a_income"),expenses:v("a_exp")||0,commitments:v("a_com")||0,
+    emergency_savings:v("a_em")||0,extra:v("a_extra")||0,rates:ratesFromQuery()};
+  if(v("a_ess"))body.essential=v("a_ess");
+  try{AFF=await post("/api/goals/contribution-plan",body);affRender();}catch(e){AFF=null;$("a_out").innerHTML="";$("a_err").textContent="⚠ "+e.message;}
+}
+function affRender(){
+  if(!AFF)return;const a=AFF,b=a.goal_budget;
+  let h=`<div class="stats"><div class="stat"><span>${esc(t("a_sur"))}</span><strong>${rsr(a.surplus)}</strong></div>`+
+    `<div class="stat"><span>${esc(t("a_safe"))}</span><strong>${a.safety_monthly?rsr(a.safety_monthly)+esc(t("a_per")):esc(t("a_safe_ok"))}</strong></div>`+
+    `<div class="stat"><span>${esc(t("a_free"))}</span><strong>${rsr(a.keep_free)}</strong></div>`+
+    `<div class="stat hl"><span>${esc(t("a_range"))}</span><strong>${rsr(b.low)}–${rsr(b.high)}${esc(t("a_per"))}</strong></div></div>`;
+  if(b.high<=0)h+=`<div class="warnbox">${esc(t("a_noroom"))}</div>`;
+  if(!a.goals.length)h+=`<p class="muted">${esc(t("a_nogoals"))}</p>`;
+  else{
+    const th=t("a_th");
+    h+=`<table class="fit"><thead><tr><th>${esc(th[0])}</th><th class="n">${esc(th[1])}</th><th class="n">${esc(th[2])}</th><th class="n">${esc(th[3])}</th><th></th></tr></thead><tbody>`+
+      a.goals.map(g=>`<tr><td>${esc(g.name)}</td><td class="n">${g.required===null?"–":rsr(g.required)}</td><td class="n">${rsr(g.suggested)}</td>`+
+        `<td class="n">${g.short?rsr(g.short):"–"}</td><td><span class="fitp ${g.fit}">${esc(t("fit")[g.fit])}</span></td></tr>`).join("")+`</tbody></table>`;
+    a.goals.filter(g=>g.fit==="hard").forEach(g=>{
+      h+=`<div class="warnbox">${esc(fmt(t("a_hard"),{n:g.name,r:rsr(g.required),g:rsr(g.gap)}))} `+
+        esc(g.at_budget&&g.at_budget.date?fmt(t("a_at"),{h:rsr(b.high),d:gdate(g.at_budget.date)}):fmt(t("a_never"),{h:rsr(b.high)}))+`</div>`;});
+  }
+  h+=`<p class="tag">${esc(t("a_rules"))}</p>`;
+  $("a_out").innerHTML=h;
+}
+$("a_go").onclick=affGo;$("a_fill").onclick=()=>{affFill();affGo();};
+$("aff").addEventListener("toggle",()=>{if($("aff").open&&A&&!$("a_income").value)affFill();});
+
+/* ---------- goal pickers for F8 and F9 */
+function fillGoalSelects(){
+  ["mgoal","wgoal"].forEach(id=>{const s=$(id),v=s.value;
+    s.innerHTML=`<option value="">${esc(t("nogoal"))}</option>`+G.map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join("");
+    s.value=G.some(g=>g.id===v)?v:"";});
+}
+const _renderGoals=renderGoals;renderGoals=function(){_renderGoals();fillGoalSelects();if(AFF)affGo();};
+
+/* ---------- F8 */
+function mAllowed(){const ok=AI&&$("mcons").checked;$("mgo").disabled=!ok;$("wgo").disabled=!ok;}
+$("mcons").onchange=mAllowed;
+$("mgo").onclick=async()=>{
+  $("mgo").disabled=true;$("merr").textContent="";$("mout").innerHTML=`<p class="muted">${esc(t("mworking"))}</p>`;
+  try{MIR=await post("/api/mirror",{consent:true,lang,goal_id:$("mgoal").value||null});MIR.goal_id=$("mgoal").value||null;mTrim=25;mFx=MIR.goal_effect;mRender();}
+  catch(e){MIR=null;$("mout").innerHTML="";$("merr").textContent="⚠ "+e.message;}finally{mAllowed();}
+};
+function mRender(){
+  if(!MIR)return;const m=MIR,max=Math.max(1,...m.categories.map(c=>c.monthly));
+  let h=`<div class="tag">${esc(t("src")[m.source]||"")}</div>`;
+  if(m.style)h+=`<div class="badge">${esc(m.style)}</div>`;
+  if(m.note)h+=`<div class="say">${esc(m.note)}</div><div class="tag">${esc(t("aigen"))}</div>`;
+  h+=`<div class="stats"><div class="stat"><span>${esc(t("m_life"))}</span><strong>${rsr(m.discretionary_monthly)}${esc(t("a_per"))}</strong></div>`+
+     `<div class="stat"><span>${esc(t("m_share"))}</span><strong>${m.discretionary_share_pct}%</strong></div>`+
+     `<div class="stat"><span>${esc(t("m_wk"))}</span><strong>${m.weekend_share_pct}%</strong></div></div>`;
+  h+=m.categories.map(c=>{const top=m.top.includes(c.cat),tip=c.by_month.map(b=>b.month+": "+rsr(b.amount)).join(", ");
+    return `<div class="hrow ${top?"top":""}" title="${esc(tip)}"><span>${top?"<b>":""}${esc(cname(c.cat))}${top?"</b>":""}</span>`+
+      `<span class="tr"><i style="width:${(c.monthly/max*100).toFixed(1)}%"></i></span><span>${rsr(c.monthly)}${esc(t("a_per"))}</span></div>`;}).join("");
+  h+=`<p class="legend">${esc(t("m_ess"))}</p>`;
+  h+=`<p>${esc(fmt(t("m_free"),{a:rsr(m.freeable.low),b:rsr(m.freeable.high)}))}</p>`;
+  h+=`<label class="sl"><span>${esc(t("m_slider"))}</span><span id="mtv">${mTrim}%</span></label><input type="range" id="mtrim" min="0" max="50" step="5" value="${mTrim}">`;
+  h+=`<div id="mfx"></div><div class="row" style="margin-top:8px"><button class="alt" id="muse">${esc(t("m_use"))}</button></div>`;
+  $("mout").innerHTML=h;
+  $("mtrim").oninput=()=>{mTrim=+$("mtrim").value;$("mtv").textContent=mTrim+"%";mFxShow();mFxFetch();};
+  $("muse").onclick=()=>{$("a_extra").value=mFree();$("aff").open=true;if(A&&!$("a_income").value)affFill();affGo();$("aff").scrollIntoView({behavior:"smooth",block:"start"});};
+  mFxShow();mFxFetch();
+}
+const mFree=()=>Math.round(MIR.top_monthly*mTrim/100);    // the same multiplication the server uses for 20% and 30%
+function mFxShow(){
+  if(!MIR)return;let h=`<p><b>${esc(fmt(t("m_frees"),{a:rsr(mFree())}))}</b></p>`;
+  const g=G.find(x=>x.id===MIR.goal_id);
+  if(g&&mFx&&mFx.extra===mFree())h+=`<p>${esc(fmt(mFx.months_now===null&&mFx.months_with_trim===null?t("m_goalnever"):mFx.months_sooner?t("m_goalfx"):t("m_goalsame"),{n:g.name,k:mFx.months_sooner}))}</p>`;
+  $("mfx").innerHTML=h;
+}
+let mFxT;function mFxFetch(){                         // code-only call, debounced: no AI per drag
+  if(!MIR||!MIR.goal_id)return;clearTimeout(mFxT);const seq=++mFxSeq,extra=mFree();
+  mFxT=setTimeout(async()=>{try{const r=await post("/api/goals/trim-effect",{goal_id:MIR.goal_id,extra});if(seq===mFxSeq){mFx=r;mFxShow();}}catch(e){}},200);
+}
+
+/* ---------- F9 */
+$("wgo").onclick=async()=>{
+  $("wgo").disabled=true;$("werr").textContent="";$("wout").innerHTML=`<p class="muted">${esc(t("wworking"))}</p>`;
+  try{WK=await post("/api/weekly",{consent:true,lang,goal_id:$("wgoal").value||null});wRender();}
+  catch(e){WK=null;$("wout").innerHTML="";$("werr").textContent="⚠ "+e.message;}finally{mAllowed();}
+};
+function wRender(){
+  if(!WK)return;const w=WK,cls=w.diff>0?"loss":"gain";
+  let h=`<div class="tag">${esc(fmt(t("w_week"),{a:ddate(w.week_start),b:ddate(w.week_end)}))} · ${esc(t("src")[w.source]||"")}</div>`;
+  h+=`<div class="stats"><div class="stat"><span>${esc(t("w_spent"))}</span><strong>${rsr(w.spent)}</strong></div>`;
+  if(w.usual!==null)h+=`<div class="stat"><span>${esc(t("w_usual"))}</span><strong>${rsr(w.usual)}</strong></div>`+
+    `<div class="stat"><span>${esc(t("w_diff"))}</span><strong class="${cls}">${w.diff>0?"+":""}${rsr(w.diff)}${w.diff_pct!==null?` (${w.diff_pct>0?"+":""}${w.diff_pct}%)`:""}</strong></div>`;
+  h+=`</div><div class="say weeknote">${esc(w.note)}</div><div class="tag">${esc(t("aigen"))}</div>`;
+  if(w.action)h+=`<div class="step"><b>${esc(t("w_step"))}</b> ${esc(fmt(t("w_stepx"),{c:cname(w.action.cat),a:rsr(w.action.amount),g:w.goal?w.goal.name:t("w_your")}))}`+
+    (w.goal&&w.goal.completion_with_action_pct!==undefined?`<div class="gbar"><i style="width:${Math.min(100,w.goal.completion_pct)}%"></i></div><div class="legend">${esc(fmt(t("w_goal"),{n:w.goal.name,p:w.goal.completion_pct,q:w.goal.completion_with_action_pct}))}</div>`:"")+`</div>`;
+  h+=`<p class="tag">${esc(t("w_basis"))}</p>`;
+  $("wout").innerHTML=h;
+}
+
+/* ---------- labels and language */
+function spendLabels(){
+  ["afft","affd","la_income","la_exp","la_ess","la_com","la_em","la_extra","a_go","a_fill","t8","d8","mconst","lm_goal","mgo","t9","d9","lw_goal","wgo"].forEach(k=>$(k).textContent=t(k));
+  $("a_fill").hidden=!A;fillGoalSelects();affRender();mRender();wRender();mAllowed();
+}
+const _labels3=labels;labels=function(){_labels3();spendLabels();};
+const _banner3=banner;banner=function(){_banner3();mAllowed();};
+const _analyze=analyze;analyze=async function(file){await _analyze(file);$("a_fill").hidden=!A;};
+$("useSample").onclick=()=>analyze(null);
+$("file").onchange=e=>{if(e.target.files[0])analyze(e.target.files[0]);};
+spendLabels();
 </script>
 </body>
 </html>

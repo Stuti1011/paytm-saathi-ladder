@@ -98,13 +98,15 @@ An AI money coach inside Paytm that helps a nervous first-time investor take a s
 
 **New file:** `investment_simulator.py`
 
-- [ ] Lump-sum compounding model.
-- [ ] SIP calculation (each contribution calculated separately or a validated formula).
-- [ ] Inputs: initial amount, monthly SIP, duration, assumed rate, goal (optional).
-- [ ] Outputs: total invested, estimated future value, profit or loss, percentage return, growth over time, goal completion percentage.
-- [ ] Periods: 1, 3, 6 months, 1, 2, 3, 5 years, custom.
-- [ ] Store the assumptions used for every projection.
-- [ ] Unit tests with known values (for example Rs 500 lump sum over 1 year, Rs 500 SIP over 2 years).
+- [x] Lump-sum compounding model.
+- [x] SIP calculation (each contribution calculated separately or a validated formula).
+- [x] Inputs: initial amount, monthly SIP, duration, assumed rate, goal (optional).
+- [x] Outputs: total invested, estimated future value, profit or loss, percentage return, growth over time, goal completion percentage.
+- [x] Periods: 1, 3, 6 months, 1, 2, 3, 5 years, custom.
+- [x] Store the assumptions used for every projection.
+- [x] Unit tests with known values (for example Rs 500 lump sum over 1 year, Rs 500 SIP over 2 years).
+
+**Built:** `POST /api/simulator/calculate` with `initial`, `monthly_sip`, `period` (`1m` `3m` `6m` `1y` `2y` `3y` `5y` or `custom` + `months`), `annual_rate_pct` (default 8%, flagged as `rate_source: "default"`), optional `goal` and `lang`. Monthly compounding at the rate equal to the annual rate; SIP paid at the start of each month; taxes, fees and inflation left out. The calculation is pure code and works without the AI. With `"explain": true` the AI explains the result; a reply with unsafe wording or **any number the engine did not compute** is blocked, and with no AI the explanation stops (503). Tests: `tests/test_investment_simulator.py`.
 
 ### F2. Market Data Integration
 
@@ -134,16 +136,18 @@ An AI money coach inside Paytm that helps a nervous first-time investor take a s
 
 **Files:** `scenario_engine.py`, `static/index.html`
 
-- [ ] When the user enters Rs 500, immediately show an interactive line graph (time on X, rupees on Y) with hover details.
-- [ ] Show contributions, estimated value and profit or loss.
-- [ ] Three scenarios from explicit, documented assumptions: positive, neutral, negative.
-- [ ] Stress-test scenario and user-adjustable return assumptions.
-- [ ] Show how a market decline changes future value, how a different monthly amount changes goal completion, and how a different deadline changes the required amount.
-- [ ] The graph redraws instantly on input changes using plain JavaScript maths (no AI call per drag).
-- [ ] Historical values never change because a future assumption changed.
-- [ ] Use historical returns to size volatility. Show maximum historical drawdowns. State "past performance does not guarantee future results".
+- [x] When the user enters Rs 500, immediately show an interactive line graph (time on X, rupees on Y) with hover details.
+- [x] Show contributions, estimated value and profit or loss.
+- [x] Three scenarios from explicit, documented assumptions: positive, neutral, negative.
+- [x] Stress-test scenario and user-adjustable return assumptions.
+- [x] Show how a market decline changes future value, how a different monthly amount changes goal completion, and how a different deadline changes the required amount.
+- [x] The graph redraws instantly on input changes using plain JavaScript maths (no AI call per drag).
+- [ ] Historical values never change because a future assumption changed. *(Needs F2: there is no real history on the graph yet.)*
+- [ ] Use historical returns to size volatility. Show maximum historical drawdowns. State "past performance does not guarantee future results". *(Needs F2. The disclaimer is already shown under "Change the assumptions".)*
 - [ ] Optional advanced: Monte Carlo range of outcomes with documented assumptions, never presented as a probability guarantee.
-- [ ] Beginner-friendly design: green for gain, red for loss, rounded cards, mobile responsive.
+- [x] Beginner-friendly design: green for gain, red for loss, rounded cards, mobile responsive.
+
+**Built:** a new **Investment simulator** section on the page (English and Hindi, light and dark, phone and desktop) and `POST /api/simulator/scenarios`. Three paths at assumed yearly rates (positive 12%, neutral 8%, negative 3%, all editable, kept in that order) plus a **stress test**: the neutral path with a one-time fall (default 30%, mid-way, both adjustable). With a goal, each path shows the goal covered and the monthly amount needed by the chosen deadline. The browser recomputes everything in `static/scenarios.js` with no network call; a test runs that file under Node and checks it matches `scenario_engine.py`. "Ask Saathi to explain this graph" calls the AI with computed numbers only (same guard as F1), and the old explanation is cleared as soon as an input changes. Tests: `tests/test_scenario_engine.py`.
 
 ### F5. Play the Dip (decision game)
 
@@ -159,47 +163,55 @@ An AI money coach inside Paytm that helps a nervous first-time investor take a s
 
 **New file:** `goal_tracker.py`
 
-- [ ] Goal types: vacation, vehicle, higher education, house, emergency savings, long-term wealth, custom.
-- [ ] Inputs: name, target amount, current savings for the goal, target date, existing monthly contribution, optional risk comfort.
-- [ ] Show target, current, remaining, time left, completion percentage, projected completion date and the monthly amount needed.
-- [ ] Progress bar plus projected growth graph with three scenarios, explained in simple words.
-- [ ] Create, edit and delete goals (`POST/GET/PUT/DELETE /api/goals`).
-- [ ] Recalculate when assumptions or market data change.
-- [ ] If a goal is large (for example a full property price), suggest a down-payment goal, more time or a higher monthly amount. Be honest: Rs 500 a month alone will not buy a property.
-- [ ] Do not assume equity suits every goal or horizon. Show savings-oriented alternatives as education where appropriate.
-- [ ] Tests: goal maths for known inputs.
+- [x] Goal types: vacation, vehicle, higher education, house, emergency savings, long-term wealth, custom.
+- [x] Inputs: name, target amount, current savings for the goal, target date, existing monthly contribution, optional risk comfort.
+- [x] Show target, current, remaining, time left, completion percentage, projected completion date and the monthly amount needed.
+- [x] Progress bar plus projected growth graph with three scenarios, explained in simple words.
+- [x] Create, edit and delete goals (`POST/GET/PUT/DELETE /api/goals`).
+- [x] Recalculate when assumptions or market data change. *(Projections are recomputed on every read from the current assumed rates; market-data rates plug in the same way once F2 exists.)*
+- [x] If a goal is large (for example a full property price), suggest a down-payment goal, more time or a higher monthly amount. Be honest: Rs 500 a month alone will not buy a property.
+- [x] Do not assume equity suits every goal or horizon. Show savings-oriented alternatives as education where appropriate.
+- [x] Tests: goal maths for known inputs.
+
+**Built:** a **My goals** section on the page (English and Hindi, phone and desktop) and `GET/POST /api/goals`, `GET/PUT/DELETE /api/goals/<id>`, `POST /api/goals/<id>/explain`. Only the user's inputs are stored (`data/goals.json`, git-ignored, single user, up to 20 goals); every projection is recomputed on each read, using the rates set in the simulator. **An emergency fund, or any goal under 3 years away, is projected as savings** (FD, RD or liquid savings at an assumed 6% a year), never on market paths, matching the ladder's 3-year hold rule. Longer goals get the positive, neutral and negative paths, with neutral as the headline. A goal that is behind gets: the extra monthly amount needed, the date it would be reached at the current pace (or "not within 40 years"), a 20% down-payment goal for a house or vehicle of Rs 5 lakh or more, and an honest note when the gap is large. A low comfort score adds a gentle "start with Rung 1" note. "Ask Saathi about this goal" uses the same AI guard as F1 and F4. Tests: `tests/test_goal_tracker.py`.
 
 ### F7. How Much Should I Invest
 
 **Files:** `goal_tracker.py`, reuse existing transaction analysis
 
-- [ ] Reuse `analyze_rows` and the existing profile. Do not build a second transaction-analysis system.
-- [ ] Inputs: income, expenses, existing savings, emergency savings, existing commitments, goal, time left.
-- [ ] Calculate monthly surplus, account for commitments, estimate an affordable contribution range and the required monthly contribution.
-- [ ] Show the gap between affordable and required, and say plainly when a goal looks hard in the chosen timeframe.
-- [ ] Never recommend investing the whole surplus. Keep the safety fund first.
-- [ ] `POST /api/goals/projection` and a contribution-plan endpoint. Test the maths.
+- [x] Reuse `analyze_rows` and the existing profile. Do not build a second transaction-analysis system.
+- [x] Inputs: income, expenses, existing savings, emergency savings, existing commitments, goal, time left.
+- [x] Calculate monthly surplus, account for commitments, estimate an affordable contribution range and the required monthly contribution.
+- [x] Show the gap between affordable and required, and say plainly when a goal looks hard in the chosen timeframe.
+- [x] Never recommend investing the whole surplus. Keep the safety fund first.
+- [x] `POST /api/goals/projection` and a contribution-plan endpoint. Test the maths.
+
+**Built:** a **How much should I invest?** panel inside My goals, prefilled from the existing analysis (`analyze_rows` figures: income, spending, essential spending, account balance) or typed by hand, plus `POST /api/goals/projection` (one goal) and `POST /api/goals/contribution-plan` (all goals). Rules in code: a missing 3-month safety fund is rebuilt first (within about a year, at most half the surplus); 30% of the surplus always stays free; the affordable range for goals is what is left (bottom = half of the top). Each goal is marked Comfortable, A stretch, Hard in this time or No room yet; a hard goal gets a plain sentence with the gap and the date it would be reached at the top of the range. Emergency funds are planned first, then the nearest date. Tests: `tests/test_contribution.py`.
 
 ### F8. Spending Mirror (goal-based spending coach)
 
 **New file:** `spend.py`. Small change to `CATS` in `app.py`.
 
-- [ ] Add finer categories to the classifier prompt: `luxury_goods` (watches, purses, jewellery), `vehicle`, `dining_out`, `gadgets`, `speculative_transfer`.
-- [ ] Add matching messy rows (English, Hindi, mixed) to `sample_data/transactions.csv`.
-- [ ] `POST /api/mirror`: code totals each discretionary category per month and over 3 months, and finds the top three.
-- [ ] Code works out a "freeable amount" (20-30% of the top discretionary categories, never touching essentials).
-- [ ] AI names the user's spending style (for example "weekend spender") from the numbers and writes a warm note: "If you trim X, you add Rs Y a month to your Z goal".
-- [ ] UI: spending chart and a "What if you trimmed this?" slider that feeds F6 and F7.
-- [ ] Separate consent for "analyse my spending". Budgeting guidance only, never buy or sell advice.
-- [ ] Tests: amounts from code, unsafe wording blocked, no AI means stop.
+- [x] Add finer categories to the classifier prompt: `luxury_goods` (watches, purses, jewellery), `vehicle`, `dining_out`, `gadgets`, `speculative_transfer`.
+- [x] Add matching messy rows (English, Hindi, mixed) to `sample_data/transactions.csv`.
+- [x] `POST /api/mirror`: code totals each discretionary category per month and over 3 months, and finds the top three.
+- [x] Code works out a "freeable amount" (20-30% of the top discretionary categories, never touching essentials).
+- [x] AI names the user's spending style (for example "weekend spender") from the numbers and writes a warm note: "If you trim X, you add Rs Y a month to your Z goal".
+- [x] UI: spending chart and a "What if you trimmed this?" slider that feeds F6 and F7.
+- [x] Separate consent for "analyse my spending". Budgeting guidance only, never buy or sell advice.
+- [x] Tests: amounts from code, unsafe wording blocked, no AI means stop.
+
+**Built:** a **Spending mirror** section and `POST /api/mirror`. The generator adds 23 lifestyle rows (watches, jewellery, dhaba and restaurant meals, bike accessories, Dream11, rummy and crypto top-ups, a Croma purchase) from a separate random stream, so every earlier sample row is unchanged. The server refuses without the "analyse my spending" consent (403). The AI reply must be two lines (`STYLE:` with no numbers, `NOTE:`) and pass the guardrail and the numbers check, or the product stops. The slider recomputes the freed amount in the browser and asks `POST /api/goals/trim-effect` (code only) how many months sooner the linked goal is reached; "Use this in How much should I invest?" passes the amount to F7. The statement is the one last analysed: its text and the AI's classification are kept **in memory only for 30 minutes** (never on disk, as they are personal financial data), so the mirror costs no second classification. Tests: `tests/test_spend.py`.
 
 ### F9. Weekly Check-in ("Saathi Sunday")
 
 **File:** `spend.py`
 
-- [ ] `GET /api/weekly`: code builds the week's facts (spent, versus usual, goal progress).
-- [ ] AI writes a 3-line note with one small action ("skip one dinner order, add Rs 400 to your goal").
-- [ ] UI: a Saathi Sunday card. Tests: facts from code, no AI means stop.
+- [x] `GET /api/weekly`: code builds the week's facts (spent, versus usual, goal progress).
+- [x] AI writes a 3-line note with one small action ("skip one dinner order, add Rs 400 to your goal").
+- [x] UI: a Saathi Sunday card. Tests: facts from code, no AI means stop.
+
+**Built:** a **Saathi Sunday** section and `GET`/`POST /api/weekly` (same consent as the mirror). The week is the 7 days ending on the statement's last date (the data is synthetic and in the past); "spent" is everyday spending only (rent, EMIs, bills and transfers left out), compared with the average week before it. Code picks the one small action: skip one purchase of the **most frequent** lifestyle habit that week, at its typical amount rounded to Rs 50, and shows what it does to the linked goal's progress. Tests: `tests/test_spend.py`.
 
 ### F10. FD-Maturity Trigger
 
@@ -355,14 +367,14 @@ MARKET_DATA_API_KEY=
 
 ### New functionality
 
-- [ ] Rs 500 lump sum and monthly SIP calculations
-- [ ] Different durations
-- [ ] Positive, neutral, negative and stress scenarios
+- [x] Rs 500 lump sum and monthly SIP calculations
+- [x] Different durations
+- [x] Positive, neutral, negative and stress scenarios
 - [ ] Historical data processed correctly, latest NAV fetched
 - [ ] API failure handled, and missing data never creates fake "live" values
-- [ ] Graph updates when inputs change
-- [ ] Goal and contribution-planning calculations
-- [ ] Spending Mirror totals and freeable amount
+- [x] Graph updates when inputs change
+- [x] Goal and contribution-planning calculations
+- [x] Spending Mirror totals and freeable amount
 - [ ] FD-maturity detection and split
 - [ ] Alerts fire at the correct thresholds and not too often
 - [ ] Goal-impact alerts
@@ -379,11 +391,11 @@ MARKET_DATA_API_KEY=
 Work in phases. After each phase: run tests, confirm existing features, list files changed.
 
 - [ ] **Phase 1:** inspect the repo, run the app and tests, Git checkpoint, write the plan
-- [ ] **Phase 2:** F1 calculator engine
+- [x] **Phase 2:** F1 calculator engine
 - [ ] **Phase 3:** F2 market data
 - [ ] **Phase 4:** F3 Time Machine, F4 graph, F5 Play the Dip
-- [ ] **Phase 5:** F6 goal tracker, F7 contribution planner
-- [ ] **Phase 6:** F8 Spending Mirror, F9 weekly check-in
+- [x] **Phase 5:** F6 goal tracker, F7 contribution planner
+- [x] **Phase 6:** F8 Spending Mirror, F9 weekly check-in
 - [ ] **Phase 7:** F10 FD trigger, F11 behaviour profile, F12 Practice SIP
 - [ ] **Phase 8:** F13, F14, F15 alerts and Calm Fall Guide, F16 chat with the simulator
 - [ ] **Phase 9:** integration, regression tests, mobile check, README and demo script update, backup video
@@ -395,10 +407,10 @@ Work in phases. After each phase: run tests, confirm existing features, list fil
 ## 11. Acceptance journey
 
 - [ ] User opens Saathi and all existing features still work.
-- [ ] User gives consent and Saathi shows their spending mirror and spare money.
-- [ ] User sees that trimming a habit adds Rs X a month to their goal.
-- [ ] User opens the simulator, enters Rs 500, picks one or two years, and sees positive, neutral and negative paths.
-- [ ] User creates a goal and sees the monthly amount needed versus what they can afford.
+- [x] User gives consent and Saathi shows their spending mirror and spare money.
+- [x] User sees that trimming a habit adds Rs X a month to their goal.
+- [x] User opens the simulator, enters Rs 500, picks one or two years, and sees positive, neutral and negative paths.
+- [x] User creates a goal and sees the monthly amount needed versus what they can afford.
 - [ ] User runs the Time Machine through a real past fall and plays the dip.
 - [ ] A market fall triggers a calm alert, then the cooling-off screen if the user taps Redeem.
 - [ ] Saathi explains the effect on the investment and the goal, in English or Hindi.
