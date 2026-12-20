@@ -66,7 +66,7 @@ def _max_drawdown(values):
     return worst * 100
 
 
-def replay_sip(sip_amount, start_date, scenario="covid_2020", scheme_code="118834"):
+def replay_sip(sip_amount, start_date, scenario="covid_2020", scheme_code="119063"):
     try:
         sip = float(sip_amount)
         if sip <= 0:
@@ -329,7 +329,8 @@ def scenarios(initial=0.0, monthly_sip=0.0, months=12, goal=None, period="custom
             "rates": rates,
             "stress": {"fall_pct": fall_pct, "month": fall_month},
             "definitions": {k: v.format(**fill) for k, v in DEFINITIONS.items()},
-            "rate_basis": "Assumed rates chosen for illustration. Not based on market history yet. You can change them.",
+            "rate_basis": ("Assumed rates chosen for illustration, or sized from real market history (NAVs) if the user asked "
+                           "for that (POST /api/simulator/history). You can change them."),
             "compounding": a["compounding"], "contributions": a["contributions"], "excludes": a["excludes"],
             "label": a["label"], "calculated_at": a["calculated_at"],
         },
@@ -367,3 +368,174 @@ def explain_prompt(res, lang_name):
               "other numbers. Say the rates are assumptions, not a forecast. Do not promise returns, do not name "
               "funds, do not tell the user to buy, sell or withdraw.")
     return system, " ".join(lines), allowed
+
+
+# ---------------------------------------------------------------- F4 + F2: real history, volatility, range
+# Real NAV history (F2) is used three ways, all pure code:
+#  1. past_sip: the user's own SIP replayed over the most recent months of real NAVs. It depends only on the
+#     NAVs and the user's amounts, never on the assumed rates, so changing an assumption cannot change history.
+#  2. history_stats: spread of real rolling returns, volatility and the deepest fall, used to SIZE the
+#     scenario rates and the stress fall when the user asks for it.
+#  3. monte_carlo: an optional range of outcomes around the neutral rate. Never shown as a probability.
+HISTORY_DISCLAIMER = "Past performance does not guarantee future results."
+REPLAY_LABEL = "Replay of real past data. Not a forecast."
+RANGE_LABEL = ("Range of simulated outcomes from an assumed rate and volatility. Not a forecast, "
+               "and not a probability or a guarantee.")
+DEFAULT_VOL_PCT = 15.0
+MAX_VOL_PCT = 60.0
+MC_RUNS = 500
+MC_SEED = 20200323          # fixed, so the same inputs always draw the same band
+MIN_HISTORY_MONTHS = 13     # at least one full year of month-end NAVs
+MAX_DAILY_MOVE = 0.30       # the worst real one-day Nifty fall since 2000 was about 13%
+
+
+def month_end_navs(scheme_code):
+    """(month-end date, NAV) pairs plus the daily rows and source facts. Raises ValueError if too short."""
+    data = get_nav_history(scheme_code)
+    if data.get("cache_status") == "sample":
+        raise ValueError("Real NAV history is not reachable right now, and the synthetic backup is never "
+                         "used as history.")
+    daily = _parse_history(data["history"])
+    jump = max((abs(daily[i][1] / daily[i - 1][1] - 1) for i in range(1, len(daily))), default=0)
+    if jump > MAX_DAILY_MOVE:
+        # Provider glitches (a NAV off by 100x for one day) happen. Never turn them into fake falls.
+        raise ValueError("This NAV history has an unexplained one-day jump, so Saathi will not use it.")
+    monthly = _monthly_nav(daily)
+    if len(monthly) < MIN_HISTORY_MONTHS:
+        raise ValueError("Not enough real NAV history for this (needs at least a year of data).")
+    return data, daily, monthly
+
+
+def _quantile(sorted_vals, q):
+    """Linear-interpolated quantile of an already sorted list, q in [0, 1]."""
+    pos = (len(sorted_vals) - 1) * q
+    lo = math.floor(pos)
+    hi = min(lo + 1, len(sorted_vals) - 1)
+    return sorted_vals[lo] + (sorted_vals[hi] - sorted_vals[lo]) * (pos - lo)
+
+
+def max_drawdown(daily):
+    """Deepest peak-to-trough fall in a list of (date, nav), with dates and the recovery date (or None)."""
+    peak_d, peak = daily[0]
+    worst = (0.0, peak_d, peak_d)
+    for d, nav in daily:
+        if nav > peak:
+            peak_d, peak = d, nav
+        fall = (peak - nav) / peak
+        if fall > worst[0]:
+            worst = (fall, peak_d, d)
+    fall, p_d, t_d = worst
+    recovered = None
+    if fall > 0:
+        peak_nav = next(nav for d, nav in daily if d == p_d)
+        recovered = next((d for d, nav in daily if d > t_d and nav >= peak_nav), None)
+    return {"pct": round(fall * 100, 2), "peak_date": p_d.isoformat(), "trough_date": t_d.isoformat(),
+            "recovered_date": recovered.isoformat() if recovered else None}
+
+
+def history_stats(daily, monthly, window_months=12):
+    """Facts from real NAVs. Rolling returns use windows of the user's duration (at least 12 months)."""
+    navs = [nav for _, nav in monthly]
+    rets = [navs[i] / navs[i - 1] - 1 for i in range(1, len(navs))]
+    mean = sum(rets) / len(rets)
+    vol = math.sqrt(sum((r - mean) ** 2 for r in rets) / (len(rets) - 1)) * math.sqrt(12) * 100 if len(rets) > 1 else 0.0
+    w = max(12, min(int(window_months), len(navs) - 1))
+    rolling = sorted(((navs[i + w] / navs[i]) ** (12 / w) - 1) * 100 for i in range(len(navs) - w))
+    years = (monthly[-1][0] - monthly[0][0]).days / 365.25
+    cagr = ((navs[-1] / navs[0]) ** (1 / years) - 1) * 100 if years > 0 else 0.0
+    return {
+        "first_date": daily[0][0].isoformat(), "last_date": daily[-1][0].isoformat(),
+        "years": round(years, 1), "months": len(monthly),
+        "cagr_pct": round(cagr, 2),
+        "volatility_pct": round(vol, 2),
+        "window_months": w,
+        "windows": len(rolling),
+        "rolling_pct": {"p25": round(_quantile(rolling, 0.25), 2), "median": round(_quantile(rolling, 0.5), 2),
+                        "p75": round(_quantile(rolling, 0.75), 2),
+                        "worst": round(rolling[0], 2), "best": round(rolling[-1], 2)},
+        "worst_month_pct": round(min(rets) * 100, 2),
+        "max_drawdown": max_drawdown(daily),
+    }
+
+
+def _half(x):
+    return math.floor(x * 2 + 0.5) / 2
+
+
+def suggested_assumptions(stats):
+    """Scenario rates sized from history: 75th, 50th and 25th percentile of real rolling returns, rounded to
+    0.5% and kept inside the simulator's range. Stress fall = the deepest real fall, rounded to 5%."""
+    r = stats["rolling_pct"]
+    clamp = lambda v: min(sim.RATE_MAX_PCT, max(sim.RATE_MIN_PCT, _half(v)))
+    rates = {"positive": clamp(r["p75"]), "neutral": clamp(r["median"]), "negative": clamp(r["p25"])}
+    fall = stats["max_drawdown"]["pct"]
+    fall_pct = min(MAX_FALL_PCT, max(5.0, math.floor(fall / 5 + 0.5) * 5))
+    return {"rates": rates, "fall_pct": fall_pct, "volatility_pct": min(MAX_VOL_PCT, stats["volatility_pct"]),
+            "basis": (f"Positive, neutral and negative = the 75th, 50th and 25th percentile of real "
+                      f"{stats['window_months']}-month returns over {stats['years']:g} years. "
+                      f"Stress fall = the deepest real fall ({fall:g}%).")}
+
+
+def past_sip(monthly, initial, monthly_sip, months):
+    """Replay the user's amounts over the most recent `months` of real month-end NAVs.
+    Same conventions as the projection: lump sum at the start, each SIP at the start of its month."""
+    months = max(1, min(int(months), len(monthly) - 1))
+    rows = monthly[-(months + 1):]
+    units = initial / rows[0][1] if initial else 0.0
+    values, contributions = [sim.money(initial)], [sim.money(initial)]
+    for k in range(1, months + 1):
+        units += monthly_sip / rows[k - 1][1]
+        values.append(sim.money(units * rows[k][1]))
+        contributions.append(sim.money(initial + monthly_sip * k))
+    final, invested = values[-1], contributions[-1]
+    return {"months": months, "start_date": rows[0][0].isoformat(), "end_date": rows[-1][0].isoformat(),
+            "dates": [d.isoformat() for d, _ in rows], "values": values, "contributions": contributions,
+            "total_invested": invested, "final_value": final, "profit": sim.money(final - invested),
+            "return_pct": round((final - invested) / invested * 100, 2) if invested else 0.0,
+            "max_drawdown_pct": round(_max_drawdown(values), 2)}
+
+
+def real_history(scheme_code, initial, monthly_sip, months):
+    """Everything the 'Real past' panel shows. Uses no assumed rate at all."""
+    data, daily, monthly = month_end_navs(scheme_code)
+    stats = history_stats(daily, monthly, months)
+    return {
+        "category": data["category"], "source": data["source"], "cache_status": data["cache_status"],
+        "fetched_at": data["fetched_at"], "data_date": daily[-1][0].isoformat(),
+        "past": past_sip(monthly, initial, monthly_sip, months),
+        "stats": stats, "suggested": suggested_assumptions(stats),
+        "label": REPLAY_LABEL, "disclaimer": HISTORY_DISCLAIMER,
+        "nav_notice": "Mutual fund NAVs update once per business day.",
+    }
+
+
+def monte_carlo(initial, monthly_sip, months, annual_rate_pct, volatility_pct=DEFAULT_VOL_PCT,
+                runs=MC_RUNS, seed=MC_SEED):
+    """Range of outcomes. Assumption: each month's growth factor is lognormal with median equal to the
+    neutral monthly rate and spread volatility/sqrt(12); months are independent. So the middle line follows
+    the neutral path, and volatility 0 gives exactly the neutral path. Seeded, so it is repeatable."""
+    import random
+    vol = float(volatility_pct)
+    if not 0 <= vol <= MAX_VOL_PCT:
+        raise ValueError(f"volatility_pct must be between 0 and {MAX_VOL_PCT:g}.")
+    mu = math.log(1 + annual_rate_pct / 100) / 12
+    sd = vol / 100 / math.sqrt(12)
+    rng = random.Random(seed)
+    paths = []
+    for _ in range(runs):
+        v, row = float(initial), [float(initial)]
+        for _ in range(months):
+            v = (v + monthly_sip) * math.exp(rng.gauss(mu, sd) if sd else mu)
+            row.append(v)
+        paths.append(row)
+    bands = {"p10": [], "p50": [], "p90": []}
+    for m in range(months + 1):
+        col = sorted(p[m] for p in paths)
+        for k, q in (("p10", 0.1), ("p50", 0.5), ("p90", 0.9)):
+            bands[k].append(sim.money(_quantile(col, q)))
+    return {**bands, "final": {k: v[-1] for k, v in bands.items()},
+            "assumptions": {"annual_rate_pct": annual_rate_pct, "volatility_pct": vol, "runs": runs, "seed": seed,
+                            "model": "Monthly growth is lognormal around the neutral rate; months are independent.",
+                            "shows": "Middle 80% of simulated paths (10th to 90th percentile) and the middle path.",
+                            "excludes": "Taxes, fees, inflation, crashes deeper than the volatility implies."},
+            "label": RANGE_LABEL}

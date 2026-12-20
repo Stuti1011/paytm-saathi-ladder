@@ -8,13 +8,21 @@ from market_data import MarketDataError, SCHEME_CATEGORIES, get_nav_history
 
 DEFAULT_PREFERENCES = {
     "enabled": False,
-    "scheme_code": "118834",
+    "scheme_code": "119063",
     "drop_pct": 5.0,
     "units": None,
     "value_threshold": None,
     "cooldown_hours": 24,
     "reference_nav": None,
+    "benchmark_enabled": False,
+    "benchmark_drop_pct": 10.0,
+    "benchmark_window_days": 30,
 }
+
+# There is no licensed index feed, so the market benchmark is the real NAV of a Nifty 50 index fund (it tracks
+# the index minus a small fee). It is always labelled as a proxy, never as the index itself.
+BENCHMARK_CODE = "119063"
+BENCHMARK_LABEL = "Nifty 50 index fund NAV (used as the market benchmark)"
 
 
 class AlertStore:
@@ -42,7 +50,7 @@ class AlertStore:
 
     def preferences(self):
         with self.lock:
-            return dict(self._load()["preferences"])
+            return {**DEFAULT_PREFERENCES, **self._load()["preferences"]}   # older files lack newer keys
 
     def update_preferences(self, values):
         if not isinstance(values, dict):
@@ -57,6 +65,8 @@ class AlertStore:
             units = None if prefs["units"] in ("", None) else float(prefs["units"])
             threshold = None if prefs["value_threshold"] in ("", None) else float(prefs["value_threshold"])
             reference = None if prefs["reference_nav"] in ("", None) else float(prefs["reference_nav"])
+            bench_drop = float(prefs["benchmark_drop_pct"])
+            bench_days = int(prefs["benchmark_window_days"])
         except (TypeError, ValueError):
             raise ValueError("Thresholds and quantities must be valid numbers")
         if not 0.1 <= drop <= 90:
@@ -69,9 +79,14 @@ class AlertStore:
             raise ValueError("value_threshold cannot be negative")
         if reference is not None and reference <= 0:
             raise ValueError("reference_nav must be greater than zero")
+        if not 1 <= bench_drop <= 90:
+            raise ValueError("benchmark_drop_pct must be between 1 and 90")
+        if not 5 <= bench_days <= 365:
+            raise ValueError("benchmark_window_days must be between 5 and 365")
         clean = {"enabled": bool(prefs["enabled"]), "scheme_code": code, "drop_pct": drop,
                  "units": units, "value_threshold": threshold, "cooldown_hours": cooldown,
-                 "reference_nav": reference}
+                 "reference_nav": reference, "benchmark_enabled": bool(prefs["benchmark_enabled"]),
+                 "benchmark_drop_pct": bench_drop, "benchmark_window_days": bench_days}
         with self.lock:
             data = self._load()
             data["preferences"] = clean
@@ -109,6 +124,35 @@ class AlertStore:
 STORE = AlertStore()
 
 
+def benchmark_fall(history, window_days):
+    """Fall of the latest NAV from the highest NAV in the last `window_days` calendar days (code only)."""
+    rows = [(datetime.strptime(r["date"], "%d-%m-%Y").date(), float(r["nav"])) for r in history]
+    latest_d, latest = rows[-1]
+    start = latest_d - timedelta(days=window_days)
+    peak_d, peak = max(((d, n) for d, n in rows if d >= start), key=lambda x: x[1])
+    return {"change_pct": round((latest / peak - 1) * 100, 2), "peak_nav": peak, "peak_date": peak_d.isoformat(),
+            "latest_nav": latest, "latest_date": latest_d.isoformat(), "window_days": window_days}
+
+
+def check_benchmark(store, prefs, now=None):
+    """Benchmark alert from verified (live or cached) NAVs. Returns (alert or None, status text)."""
+    if not prefs.get("benchmark_enabled"):
+        return None, "Benchmark alert is off."
+    try:
+        data = get_nav_history(BENCHMARK_CODE)
+    except MarketDataError as exc:
+        return None, f"Benchmark data unavailable: {exc}"
+    if data["cache_status"] == "sample" or len(data["history"]) < 2:
+        return None, "Benchmark data unavailable: only the synthetic sample is reachable."
+    fall = benchmark_fall(data["history"], prefs["benchmark_window_days"])
+    status = (f"Benchmark: {BENCHMARK_LABEL}, {fall['change_pct']:g}% from its {fall['window_days']}-day high "
+              f"(data of {fall['latest_date']}).")
+    if fall["change_pct"] <= -prefs["benchmark_drop_pct"] and store.claim(
+            f"benchmark_fall:{BENCHMARK_CODE}", now=now, cooldown_hours=prefs["cooldown_hours"]):
+        return {"type": "benchmark_fall", "benchmark": BENCHMARK_LABEL, **fall}, status
+    return None, status
+
+
 def build_alerts(store=None, now=None):
     store = store or STORE
     prefs = store.preferences()
@@ -140,6 +184,10 @@ def build_alerts(store=None, now=None):
             alerts.append({"type": "nav_fall", "change_pct": round(change_pct, 2),
                            "reference_nav": reference, "latest_nav": latest_nav})
 
+    bench, bench_status = check_benchmark(store, prefs, now=now)
+    if bench:
+        alerts.append(bench)
+
     if prefs["units"] is not None and prefs["value_threshold"] is not None:
         current_value = prefs["units"] * latest_nav
         if current_value < prefs["value_threshold"]:
@@ -160,6 +208,6 @@ def build_alerts(store=None, now=None):
         "source": data["source"],
         "data_date": latest["date"],
         "updated_at": data["fetched_at"],
-        "benchmark_status": "No verified benchmark feed is configured.",
+        "benchmark_status": bench_status,
         "preferences": prefs,
     }

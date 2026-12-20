@@ -247,7 +247,7 @@ def test_market_data_endpoint_returns_category_labels_and_sample_backup(monkeypa
 
 def test_market_data_cache_uses_10_minute_ttl_and_validates_history(monkeypatch, tmp_path):
     monkeypatch.setattr(md, "CACHE_DIR", tmp_path)
-    code = "119551"
+    code = "103734"
     payload = {
         "scheme_code": code,
         "category": md.category_for_scheme(code),
@@ -264,9 +264,9 @@ def test_market_data_cache_uses_10_minute_ttl_and_validates_history(monkeypatch,
 
 
 def test_market_data_category_mapping_is_limited_and_unknown_is_rejected():
-    assert md.category_for_scheme("119551") == "Low-volatility"
-    assert md.category_for_scheme("120503") == "Balanced / hybrid"
-    assert md.category_for_scheme("118834") == "Broad index fund"
+    assert md.category_for_scheme("103734") == "Low-volatility"
+    assert md.category_for_scheme("118968") == "Balanced / hybrid"
+    assert md.category_for_scheme("119063") == "Broad index fund"
     with pytest.raises(md.MarketDataError):
         md.category_for_scheme("unknown")
 
@@ -420,7 +420,7 @@ def test_alert_preferences_validate_and_cooldown_limits_notifications(monkeypatc
     bad = http().post("/api/alerts/preferences", json={"drop_pct": 0})
     assert bad.status_code == 400
     saved = http().post("/api/alerts/preferences", json={
-        "enabled": True, "scheme_code": "118834", "drop_pct": 5,
+        "enabled": True, "scheme_code": "119063", "drop_pct": 5,
         "reference_nav": 100, "cooldown_hours": 24,
     })
     assert saved.status_code == 200
@@ -446,7 +446,7 @@ def test_value_threshold_alert_uses_units_and_verified_nav(monkeypatch, tmp_path
     store = ma.AlertStore(str(tmp_path / "alerts.json"))
     monkeypatch.setattr(ma, "STORE", store)
     store.update_preferences({
-        "enabled": True, "scheme_code": "118834", "drop_pct": 50,
+        "enabled": True, "scheme_code": "119063", "drop_pct": 50,
         "units": 2, "value_threshold": 200,
     })
     monkeypatch.setattr(ma, "get_nav_history", lambda code: {
