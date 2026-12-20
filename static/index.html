@@ -58,6 +58,13 @@ label.sl{display:flex;justify-content:space-between;font-weight:600}input[type=r
 .warnbox{border:1px solid var(--gold);border-radius:10px;padding:10px 12px;background:var(--paper);margin-top:10px}
 details{margin-top:10px}summary{cursor:pointer;font-weight:600;color:var(--navy)}
 table.und{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:6px}table.und th,table.und td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:top}table.und td.raw{font-family:ui-monospace,Menlo,monospace;font-size:.75rem;color:var(--muted);word-break:break-all}
+.market-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:10px}
+.market-card{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--paper)}
+.market-card strong{display:block;color:var(--navy)}.market-card .nav{font-size:1.15rem;font-weight:700}
+.market-card small{display:block;color:var(--muted)}
+.time-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:10px}
+.time-card{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--paper)}
+.time-card strong{display:block}.time-card span{color:var(--muted);font-size:.82rem}
 .note{font-size:.78rem;color:var(--muted);max-width:760px;margin:0 auto 28px;padding:0 16px}
 </style>
 </head>
@@ -74,6 +81,13 @@ table.und{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:6px}ta
     <label class="chk"><input type="checkbox" id="consent"><span id="cons"></span></label>
     <div class="row"><button id="useSample" disabled></button><label class="btn alt" id="upl" style="display:none"><span id="uplt">Upload CSV</span><input type="file" id="file" accept=".csv" hidden></label></div>
     <div class="tag" id="mode"></div><div class="err" id="err"></div>
+    <label class="chk"><input type="checkbox" id="momentConsent"><span id="momentConsentText"></span></label>
+    <button id="momentCheck" disabled></button>
+  </section>
+
+  <section id="momentCard" hidden>
+    <h2><span class="n">FD</span><span id="momentTitle"></span></h2>
+    <div class="say" id="momentOffer"></div>
   </section>
 
   <section id="s2" hidden>
@@ -84,6 +98,59 @@ table.und{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:6px}ta
     <div class="legend" id="chartleg"></div>
     <details id="und" open><summary id="undt"></summary><table class="und"><thead><tr><th id="th1"></th><th id="th2"></th><th id="th3"></th></tr></thead><tbody id="undb"></tbody></table></details>
     <div class="warnbox" id="cushion" hidden></div>
+  </section>
+
+  <section id="market">
+    <h2><span class="n">M</span><span id="mtitle"></span></h2>
+    <p class="muted" id="marketNotice"></p>
+    <div class="market-grid" id="marketGrid"></div>
+  </section>
+
+  <section id="behaviourCard" hidden>
+    <h2><span class="n">B</span><span id="behaviourTitle"></span></h2>
+    <div class="stats" id="behaviourStats"></div>
+  </section>
+
+  <section id="timeMachine">
+    <h2><span class="n">TM</span><span id="timeTitle"></span></h2>
+    <p class="muted" id="timeLabel"></p>
+    <div class="row">
+      <input type="number" id="timeSip" min="500" value="500" aria-label="Monthly SIP">
+      <select id="timeScenario" aria-label="Scenario">
+        <option value="covid_2020">COVID-19 2020</option>
+        <option value="rate_hike_2022">Rate hike 2022</option>
+        <option value="custom">Custom</option>
+      </select>
+      <input type="date" id="timeStart" value="2020-02-01" hidden>
+      <button id="timeRun"></button>
+    </div>
+    <svg class="chart" id="timeChart" viewBox="0 0 640 170" role="img" aria-label="Time Machine replay"></svg>
+    <div class="time-grid" id="timeCards"></div>
+    <div class="say" id="timeStory"></div>
+    <div id="dipChoices" hidden>
+      <p class="muted" id="dipChoiceText"></p>
+      <div class="row">
+        <button class="alt" data-choice="hold" id="choiceHold"></button>
+        <button class="alt" data-choice="pause" id="choicePause"></button>
+        <button class="alt" data-choice="sell" id="choiceSell"></button>
+      </div>
+      <div class="say" id="decisionResult"></div>
+    </div>
+    <div class="warnbox">
+      <strong id="practiceTitle"></strong>
+      <p class="muted" id="practiceText"></p>
+      <div class="row">
+        <button class="alt" id="practiceHold"></button>
+        <button class="alt" id="practicePause"></button>
+        <button class="alt" id="practiceSell"></button>
+      </div>
+      <div class="time-grid">
+        <div class="time-card"><span id="calmLabel"></span><strong id="calmStreak">0</strong></div>
+        <div class="time-card"><span id="scoreLabel"></span><strong id="calmScore">—</strong></div>
+        <div class="time-card"><strong id="practiceBadge">Not unlocked</strong></div>
+      </div>
+      <div class="say" id="practiceSummary"></div>
+    </div>
   </section>
 
   <section id="s3" hidden>
@@ -133,6 +200,12 @@ en:{sub:"From FD to fund, one small step at a time",
  disc:"Prototype for education only. Not investment advice. Investing would happen through a SEBI-registered partner. Mutual fund investments are subject to market risks. Data shown is synthetic.",
  ai:"Live AI mode",off:"Offline demo mode",
  ban_on:"Live AI is connected. Saathi is reading and talking with real AI.",ban_off:"AI is not connected. Saathi cannot work without it. Start the server with OPENAI_API_KEY (or OPENAI_BASE_URL) set.",
+ mtitle:"Actual market NAV data",navlabel:"Latest NAV",asof:"Data date",source:"Source",
+ timeTitle:"Time Machine",timeLabel:"Replay of real past data. Not a forecast.",timeRun:"Replay SIP",
+ dipChoiceText:"The replay reaches the worst point. What would you do?",choiceHold:"Hold",choicePause:"Pause SIP",choiceSell:"Sell",
+ practiceTitle:"Practice SIP",practiceText:"Choose how you would react at each dip. No real money is used.",practiceHold:"Practice: Hold",practicePause:"Practice: Pause",practiceSell:"Practice: Sell",calmLabel:"Calm streak",scoreLabel:"Calm score",
+ behaviourTitle:"What Saathi noticed about you",
+ momentConsentText:"Alert me when my FD matures",momentCheck:"Check FD maturity",momentTitle:"Your FD matured. What next?",
  und:"What Saathi understood from your bank text (read by AI, totals added by code)",th1:"Bank text",th2:"Saathi read it as",th3:"Category",
  cush:"Your account does not yet hold a 3-month safety fund of essential spending. Saathi suggests building that first, then investing.",
  stepup:"Move up to the next rung (you confirm)",stepmsg:"Rung {n} selected. Review the amount, then tap Start to confirm.",
@@ -154,6 +227,12 @@ hi:{sub:"FD से फंड तक, एक छोटा कदम एक बा
  disc:"यह सिर्फ शिक्षा के लिए प्रोटोटाइप है, निवेश सलाह नहीं। निवेश SEBI-पंजीकृत पार्टनर के ज़रिए होगा। म्यूचुअल फंड निवेश बाजार जोखिमों के अधीन हैं। दिखाया गया डेटा नकली है।",
  ai:"लाइव AI मोड",off:"ऑफलाइन डेमो मोड",
  ban_on:"लाइव AI जुड़ा है। साथी असली AI से पढ़ और बात कर रहा है।",ban_off:"AI जुड़ा नहीं है। AI के बिना साथी काम नहीं करता। सर्वर OPENAI_API_KEY (या OPENAI_BASE_URL) के साथ शुरू करें।",
+ mtitle:"बाजार का वास्तविक NAV डेटा",navlabel:"नवीनतम NAV",asof:"डेटा की तारीख",source:"स्रोत",
+ timeTitle:"टाइम मशीन",timeLabel:"असली पुराने डेटा का पुनरावर्तन। भविष्यवाणी नहीं।",timeRun:"SIP फिर से देखें",
+ dipChoiceText:"रिप्ले सबसे निचले बिंदु पर पहुँचता है। आप क्या करेंगे?",choiceHold:"जारी रखें",choicePause:"SIP रोकें",choiceSell:"बेचें",
+ practiceTitle:"प्रैक्टिस SIP",practiceText:"हर गिरावट पर आपकी प्रतिक्रिया चुनें। असली पैसा नहीं लगेगा।",practiceHold:"प्रैक्टिस: जारी रखें",practicePause:"प्रैक्टिस: रोकें",practiceSell:"प्रैक्टिस: बेचें",calmLabel:"शांत streak",scoreLabel:"शांत स्कोर",
+ behaviourTitle:"साथी ने आपके बारे में क्या देखा",
+ momentConsentText:"FD मैच्योर होने पर मुझे अलर्ट करें",momentCheck:"FD मैच्योरिटी देखें",momentTitle:"आपकी FD मैच्योर हुई। आगे क्या?",
  und:"साथी ने आपके बैंक टेक्स्ट से क्या समझा (AI ने पढ़ा, जोड़-घटाव कोड ने किया)",th1:"बैंक टेक्स्ट",th2:"साथी ने समझा",th3:"श्रेणी",
  cush:"आपके खाते में अभी 3 महीने के ज़रूरी खर्च का सुरक्षित फंड नहीं है। साथी पहले वह बनाने की सलाह देता है, फिर निवेश।",
  stepup:"अगली सीढ़ी पर चढ़ें (आप पुष्टि करेंगे)",stepmsg:"सीढ़ी {n} चुनी गई। राशि देखें, फिर पुष्टि के लिए शुरू करें दबाएँ।",
@@ -171,6 +250,15 @@ function banner(){const b=$("banner");b.hidden=false;b.className="banner "+(AI?"
 function labels(){
   document.documentElement.lang=lang;
   $("sub").textContent=t("sub");$("t1").textContent=t("t1");$("d1").textContent=t("d1");$("cons").textContent=t("cons");
+  $("mtitle").textContent=t("mtitle");
+  $("timeTitle").textContent=t("timeTitle");$("timeLabel").textContent=t("timeLabel");$("timeRun").textContent=t("timeRun");
+  $("dipChoiceText").textContent=t("dipChoiceText");$("choiceHold").textContent=t("choiceHold");
+  $("choicePause").textContent=t("choicePause");$("choiceSell").textContent=t("choiceSell");
+  $("practiceTitle").textContent=t("practiceTitle");$("practiceText").textContent=t("practiceText");
+  $("practiceHold").textContent=t("practiceHold");$("practicePause").textContent=t("practicePause");
+  $("practiceSell").textContent=t("practiceSell");$("calmLabel").textContent=t("calmLabel");$("scoreLabel").textContent=t("scoreLabel");
+  if($("behaviourTitle"))$("behaviourTitle").textContent=t("behaviourTitle");
+  $("momentConsentText").textContent=t("momentConsentText");$("momentCheck").textContent=t("momentCheck");$("momentTitle").textContent=t("momentTitle");
   $("useSample").textContent=t("sample");$("uplt").textContent=t("upl");$("t2").textContent=t("t2");$("chartleg").textContent=t("leg");
   $("t3").textContent=t("t3");$("send").textContent=t("send");$("in").placeholder=t("ph");$("t4").textContent=t("t4");
   $("t5").textContent=t("t5");$("d5").textContent=t("d5");$("fall").textContent=t("fall");$("o1").textContent=t("o1");
@@ -180,10 +268,27 @@ function labels(){
 function reset(){
   A=null;msgs=[];profile=null;plan=null;rung=0;
   ["s2","s3","s4","s5"].forEach(i=>$(i).hidden=true);
+  $("momentCard").hidden=true;
+  if($("behaviourCard"))$("behaviourCard").hidden=true;
   $("log").innerHTML="";$("stepup").hidden=true;$("start").hidden=false;$("start").disabled=false;$("mandate").innerHTML="";$("guard").innerHTML="";$("err").textContent="";$("mode").textContent="";
   labels();
 }
 $("consent").onchange=()=>{$("useSample").disabled=!AI||!$("consent").checked;$("upl").style.display=$("consent").checked?"inline-block":"none";};
+$("momentConsent").onchange=()=>{$("momentCheck").disabled=!AI||!$("momentConsent").checked;};
+$("momentCheck").onclick=async()=>{
+  $("momentCheck").disabled=true;
+  try{
+    const r=await post("/api/moment",{consent:true,lang});
+    $("momentCard").hidden=!r.detected;
+    if(r.detected){
+      const s=r.split;
+      $("momentOffer").textContent=r.offer+" "+(lang==="hi"
+        ? `FD में ₹${s.fd_amount.toLocaleString("en-IN")} और Rung 1 में ₹${s.rung1_amount.toLocaleString("en-IN")}।`
+        : `Rs ${s.fd_amount.toLocaleString("en-IN")} to FD and Rs ${s.rung1_amount.toLocaleString("en-IN")} to Rung 1.`);
+    }
+  }catch(e){$("momentOffer").textContent="⚠ "+e.message;$("momentCard").hidden=false;}
+  finally{$("momentCheck").disabled=!$("momentConsent").checked;}
+};
 
 async function analyze(file){
   $("err").textContent="";
@@ -223,6 +328,11 @@ async function turn2(){
   msgs.push({role:"assistant",content:r.reply});add("assistant",r.reply);
   if(r.profile){
     profile={...r.profile,monthly_surplus:A.surplus,fd_amount:A.latest_balance,idle:A.idle};
+    const b=await post("/api/signals",{goal:profile.goal,goal_years:profile.goal_years,lang});
+    profile.comfort=b.comfort;
+    $("behaviourStats").innerHTML=`<div class="stat"><span>Comfort</span><strong>${b.comfort}/5</strong></div>`+
+      b.evidence.map(v=>`<div class="stat"><span>Evidence</span><strong>${esc(v)}</strong></div>`).join("");
+    $("behaviourCard").hidden=false;
     plan=await post("/api/plan",{profile,lang});rung=0;$("start").disabled=false;$("mandate").innerHTML="";renderPlan();$("s4").hidden=false;$("s5").hidden=!!plan.hold;
     $("s4").scrollIntoView({behavior:"smooth"});
   }
@@ -275,10 +385,107 @@ async function sim(){
 }
 $("useSample").onclick=()=>analyze(null);
 $("file").onchange=e=>{if(e.target.files[0])analyze(e.target.files[0]);};
-function setLang(l){lang=l;$("en").setAttribute("aria-pressed",l==="en");$("hi").setAttribute("aria-pressed",l==="hi");reset();}
+async function loadMarketData(){
+  try{
+    const r=await fetch("/api/market-data");
+    const j=await r.json();
+    if(!r.ok)throw new Error(j.error||"Market data unavailable");
+    const notice=(lang==="hi"
+      ? "यह वास्तविक NAV इतिहास है। म्यूचुअल फंड NAV आमतौर पर हर कारोबारी दिन अपडेट होता है।"
+      : "This is actual NAV history. Mutual fund NAVs update once per business day.");
+    $("marketNotice").textContent=notice+" "+(j.nav_update_notice||"");
+    $("marketGrid").innerHTML=(j.items||[]).map(item=>{
+      const history=item.history||[];
+      const latest=history[history.length-1];
+      const status=item.cache_status==="sample"?(lang==="hi"?"सैंपल बैकअप":"Synthetic sample backup"):
+        item.cache_status==="stale"?(lang==="hi"?"पुराना कैश":"Cached value"):
+        item.cache_status==="fresh"?(lang==="hi"?"ताज़ा कैश":"Fresh cache"):t("source");
+      return `<div class="market-card"><strong>${esc(item.category)}</strong>
+        <span class="nav">${latest?Number(latest.nav).toFixed(4):"—"}</span>
+        <small>${t("navlabel")} · ${latest?esc(latest.date):"—"}</small>
+        <small>${t("source")}: ${esc(status==="Source"?item.source:status)} · ${t("asof")}: ${esc(latest?latest.date:(item.fetched_at||"—"))}</small></div>`;
+    }).join("")||(j.unavailable||[]).map(item=>`<div class="market-card"><strong>${esc(item.scheme_code)}</strong><small>${esc(item.error)}</small></div>`).join("");
+  }catch(e){
+    $("marketNotice").textContent="⚠ "+e.message;
+  }
+}
+function drawTimeChart(result){
+  const W=640,H=170,pad=18;
+  const all=result.lines.flatMap(line=>line.points.map(p=>p.value));
+  const max=Math.max(...all)*1.05,min=Math.min(...all)*0.95;
+  const n=Math.max(...result.lines.map(line=>line.points.length));
+  const x=i=>pad+i*(W-2*pad)/Math.max(1,n-1);
+  const y=v=>H-pad-(v-min)/(Math.max(1,max-min))*(H-2*pad);
+  const colors=["#00B9F5","#1B7F4B","#B3261E"];
+  $("timeChart").innerHTML=result.lines.map((line,i)=>{
+    const pts=line.points.map((p,j)=>`${x(j).toFixed(1)},${y(p.value).toFixed(1)}`).join(" ");
+    return `<polyline points="${pts}" fill="none" stroke="${colors[i]}" stroke-width="2.5"/>`;
+  }).join("");
+}
+$("timeScenario").onchange=()=>{
+  const custom=$("timeScenario").value==="custom";
+  $("timeStart").hidden=!custom;
+};
+let timeReplay=null;
+$("timeRun").onclick=async()=>{
+  $("timeRun").disabled=true;$("timeCards").innerHTML="";$("timeStory").textContent="";
+  $("dipChoices").hidden=true;$("decisionResult").textContent="";
+  try{
+    const r=await post("/api/simulate",{
+      sip_amount:+$("timeSip").value,
+      scenario:$("timeScenario").value,
+      start_date:$("timeStart").value,
+      lang
+    });
+    drawTimeChart(r);
+    $("timeCards").innerHTML=r.lines.map(line=>`<div class="time-card"><strong>${esc(line.name)}</strong>
+      <span>${esc(rs(line.contributed))} → ${esc(rs(line.final_value))}</span><br>
+      <span>Drawdown ${line.max_drawdown_pct}% · P/L ${esc(rs(line.profit_loss))}</span></div>`).join("");
+    $("timeStory").textContent=r.story;
+    timeReplay=r;
+    $("dipChoices").hidden=false;
+    $("dipChoiceText").textContent=t("dipChoiceText")+" "+r.dip_date;
+  }catch(e){
+    $("timeStory").textContent="⚠ "+e.message;
+  }finally{$("timeRun").disabled=false;}
+};
+["choiceHold","choicePause","choiceSell"].forEach(id=>{
+  $(id).onclick=async()=>{
+    if(!timeReplay)return;
+    $("decisionResult").textContent="…";
+    try{
+      const r=await post("/api/decision",{
+        sip_amount:timeReplay.sip_amount,
+        scenario:timeReplay.scenario,
+        start_date:timeReplay.start_date,
+        choice:$(id).dataset.choice,
+        lang
+      });
+      $("decisionResult").textContent=r.reaction+" "+r.label;
+      $("timeCards").innerHTML=r.all_outcomes.map(line=>`<div class="time-card"><strong>${esc(line.name)}</strong>
+        <span>${esc(rs(line.final_value))}</span></div>`).join("");
+    }catch(e){$("decisionResult").textContent="⚠ "+e.message;}
+  };
+});
+async function runPractice(choice){
+  $("practiceSummary").textContent="…";
+  try{
+    const r=await post("/api/practice",{sip_amount:500,scenario:"covid_2020",decisions:[choice,choice,choice,choice,choice,choice],lang});
+    $("calmStreak").textContent=r.calm_streak;
+    $("calmScore").textContent=r.completed?r.calm_score+"%":"—";
+    $("practiceBadge").textContent=r.rung1_unlocked?(lang==="hi"?"सीढ़ी 1 खुली":"Rung 1 unlocked"):
+      (lang==="hi"?"सीढ़ी 1 बंद":"Rung 1 not unlocked");
+    $("practiceSummary").textContent=r.summary;
+  }catch(e){$("practiceSummary").textContent="⚠ "+e.message;}
+}
+$("practiceHold").onclick=()=>runPractice("hold");
+$("practicePause").onclick=()=>runPractice("pause");
+$("practiceSell").onclick=()=>runPractice("sell");
+function setLang(l){lang=l;$("en").setAttribute("aria-pressed",l==="en");$("hi").setAttribute("aria-pressed",l==="hi");reset();loadMarketData();}
 $("en").onclick=()=>setLang("en");$("hi").onclick=()=>setLang("hi");
 labels();
 fetch("/api/status").then(r=>r.json()).then(s=>{AI=!!s.ai;banner();}).catch(()=>{AI=false;banner();});
+loadMarketData();
 </script>
 </body>
 </html>

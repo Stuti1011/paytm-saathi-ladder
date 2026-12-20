@@ -14,13 +14,17 @@ os.environ["OPENAI_BASE_URL"] = ""
 import pytest  # noqa: E402
 
 import app as m  # noqa: E402
+import market_data as md  # noqa: E402
+import scenario_engine as se  # noqa: E402
+import signals as sigs  # noqa: E402
 
 KEYS = [("SAL", "salary", "Salary"), ("RENT", "rent", "Rent"), ("किराया", "rent", "Rent"), ("LOAN", "emi", "Home Loan EMI"),
         ("RECHARGE", "telecom", "Mobile"), ("FIBERNET", "utilities", "Broadband"), ("BESCOM", "utilities", "Electricity"),
         ("BIGBASKET", "groceries", "Groceries"), ("DMART", "groceries", "Groceries"), ("KIRANA", "groceries", "Groceries"),
         ("RELIANCE", "groceries", "Groceries"), ("SWIGGY", "food_delivery", "Food delivery"), ("ZOMATO", "food_delivery", "Food delivery"),
         ("UBER", "transport", "Travel"), ("PETROL", "transport", "Travel"), ("OLA", "transport", "Travel"),
-        ("AMAZON", "shopping", "Shopping"), ("FLIPKART", "shopping", "Shopping"), ("MYNTRA", "shopping", "Shopping")]
+        ("AMAZON", "shopping", "Shopping"), ("FLIPKART", "shopping", "Shopping"), ("MYNTRA", "shopping", "Shopping"),
+        ("FD MATURITY", "fd_maturity", "FD maturity"), ("FD MAT", "fd_maturity", "FD maturity")]
 
 
 def fake_model(system, messages):
@@ -217,3 +221,237 @@ def test_plan_hindi_labels_and_bad_profile():
 def test_autosip_is_a_labelled_mock():
     j = http().post("/api/autosip", json={"amount": 500, "salary_day": 1}).get_json()
     assert j["mock"] and j["day"] == 2 and j["mandate_id"].startswith("DEMO-")
+
+
+# ---------------------------------------------------------------- market data (F2)
+def test_market_data_endpoint_returns_category_labels_and_sample_backup(monkeypatch, tmp_path):
+    monkeypatch.setattr(md, "CACHE_DIR", tmp_path)
+    monkeypatch.setattr(md, "_provider_fetch", lambda code, timeout=10: (_ for _ in ()).throw(md.MarketDataError("offline")))
+    r = http().get("/api/market-data")
+    j = r.get_json()
+    assert r.status_code == 200
+    assert j["nav_update_notice"]
+    assert {"Low-volatility", "Balanced / hybrid", "Broad index fund"} <= set(j["categories"])
+    assert all(item["category"] in j["categories"] for item in j["items"])
+    assert all("provider_scheme_name" not in item for item in j["items"])
+
+
+def test_market_data_cache_uses_10_minute_ttl_and_validates_history(monkeypatch, tmp_path):
+    monkeypatch.setattr(md, "CACHE_DIR", tmp_path)
+    code = "119551"
+    payload = {
+        "scheme_code": code,
+        "category": md.category_for_scheme(code),
+        "history": [{"date": "01-10-2025", "nav": 24.12}],
+        "fetched_at": md.datetime.utcnow().isoformat(timespec="seconds") + "Z",
+        "source": "MFAPI",
+    }
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    (tmp_path / f"nav_{code}.json").write_text(json.dumps(payload), encoding="utf-8")
+    result = md.get_nav_history(code, cache_ttl=600)
+    assert result["cache_status"] == "fresh"
+    assert result["history"][0]["nav"] == 24.12
+    assert md.CACHE_TTL_SECONDS == 600
+
+
+def test_market_data_category_mapping_is_limited_and_unknown_is_rejected():
+    assert md.category_for_scheme("119551") == "Low-volatility"
+    assert md.category_for_scheme("120503") == "Balanced / hybrid"
+    assert md.category_for_scheme("118834") == "Broad index fund"
+    with pytest.raises(md.MarketDataError):
+        md.category_for_scheme("unknown")
+
+
+# ---------------------------------------------------------------- time machine (F3)
+def replay_history(monkeypatch):
+    monkeypatch.setattr(se, "get_nav_history", lambda code: {
+        "source": "MFAPI",
+        "cache_status": "live",
+        "fetched_at": "2026-01-01T00:00:00Z",
+        "history": [
+            {"date": "01-01-2020", "nav": "100"},
+            {"date": "01-02-2020", "nav": "50"},
+            {"date": "01-03-2020", "nav": "40"},
+            {"date": "01-04-2020", "nav": "80"},
+        ],
+    })
+
+
+def test_sip_replay_has_three_code_computed_lines(monkeypatch):
+    replay_history(monkeypatch)
+    r = se.replay_sip(100, None, "covid_2020")
+    assert [line["name"] for line in r["lines"]] == ["Keep investing", "Pause during the fall", "Sell at the bottom"]
+    assert r["dip_date"] == "2020-03-01"
+    assert r["lines"][0]["final_value"] == 460
+    assert r["lines"][1]["contributed"] == 100
+    assert r["lines"][2]["final_value"] == 80
+
+
+def test_simulate_route_writes_story_from_computed_numbers(ai, monkeypatch):
+    replay_history(monkeypatch)
+    r = http().post("/api/simulate", json={"sip_amount": 100, "scenario": "covid_2020", "lang": "en"})
+    j = r.get_json()
+    assert r.status_code == 200
+    assert j["mode"] == "ai" and j["label"].startswith("Replay")
+    assert len(j["lines"]) == 3 and j["story"]
+
+
+def test_simulate_stops_without_ai(monkeypatch):
+    replay_history(monkeypatch)
+    monkeypatch.setattr(m, "client", None)
+    r = http().post("/api/simulate", json={"sip_amount": 100, "scenario": "covid_2020"})
+    assert r.status_code == 503
+
+
+def test_simulate_blocks_unsafe_ai_story(monkeypatch):
+    replay_history(monkeypatch)
+    monkeypatch.setattr(m, "client", Fake(lambda s, msgs: "Guaranteed returns, buy now"))
+    r = http().post("/api/simulate", json={"sip_amount": 100, "scenario": "covid_2020"})
+    assert r.status_code == 503
+
+
+def test_simulate_rejects_unknown_scenario():
+    r = http().post("/api/simulate", json={"sip_amount": 500, "scenario": "made_up"})
+    assert r.status_code == 400
+
+
+# ---------------------------------------------------------------- play the dip (F5)
+def test_decision_choices_match_code_computed_outcomes(monkeypatch):
+    replay_history(monkeypatch)
+    replay = se.replay_sip(100, None, "covid_2020")
+    for choice, name in (
+        ("hold", "Keep investing"),
+        ("pause", "Pause during the fall"),
+        ("sell", "Sell at the bottom"),
+    ):
+        result = se.calculate_decision(100, None, "covid_2020", choice)
+        expected = next(line for line in replay["lines"] if line["name"] == name)
+        assert result["outcome"]["final_value"] == expected["final_value"]
+
+
+def test_decision_route_is_ai_required_and_saves_choice(ai, monkeypatch):
+    replay_history(monkeypatch)
+    before = len(se.BEHAVIOUR_CHOICES)
+    r = http().post("/api/decision", json={
+        "sip_amount": 100,
+        "scenario": "covid_2020",
+        "choice": "hold",
+        "lang": "en",
+    })
+    j = r.get_json()
+    assert r.status_code == 200
+    assert j["mode"] == "ai" and j["reaction"]
+    assert len(se.BEHAVIOUR_CHOICES) == before + 1
+    assert se.BEHAVIOUR_CHOICES[-1]["choice"] == "hold"
+
+
+def test_decision_rejects_bad_choice_and_blocks_unsafe_ai(monkeypatch):
+    replay_history(monkeypatch)
+    r = http().post("/api/decision", json={"sip_amount": 100, "scenario": "covid_2020", "choice": "maybe"})
+    assert r.status_code == 400
+    monkeypatch.setattr(m, "client", Fake(lambda s, msgs: "Guaranteed, buy now"))
+    r = http().post("/api/decision", json={"sip_amount": 100, "scenario": "covid_2020", "choice": "sell"})
+    assert r.status_code == 503
+
+
+# ---------------------------------------------------------------- practice SIP (F12)
+def test_practice_unlock_logic(monkeypatch):
+    replay_history(monkeypatch)
+    hold = se.practice_sip(100, ["hold", "hold", "hold"], "covid_2020")
+    sell = se.practice_sip(100, ["sell", "sell", "sell"], "covid_2020")
+    incomplete = se.practice_sip(100, [], "covid_2020")
+    assert hold["completed"] and hold["calm_score"] == 100
+    assert hold["rung1_unlocked"] and hold["calm_streak"] >= 1
+    assert sell["completed"] and sell["calm_score"] == 0
+    assert not sell["rung1_unlocked"]
+    assert not incomplete["completed"] and not incomplete["rung1_unlocked"]
+
+
+def test_practice_route_requires_ai_and_returns_summary(ai, monkeypatch):
+    replay_history(monkeypatch)
+    r = http().post("/api/practice", json={
+        "sip_amount": 100,
+        "scenario": "covid_2020",
+        "decisions": ["hold", "hold", "hold"],
+        "lang": "en",
+    })
+    j = r.get_json()
+    assert r.status_code == 200
+    assert j["mode"] == "ai" and j["summary"]
+    assert j["completed"]
+
+
+def test_practice_stops_without_ai(monkeypatch):
+    replay_history(monkeypatch)
+    monkeypatch.setattr(m, "client", None)
+    r = http().post("/api/practice", json={
+        "sip_amount": 100,
+        "scenario": "covid_2020",
+        "decisions": ["hold", "hold", "hold"],
+    })
+    assert r.status_code == 503
+
+
+# ---------------------------------------------------------------- FD maturity (F10)
+def test_fd_maturity_split_is_code_computed_and_capped(ai):
+    rows = m.parse_csv(open(m.SAMPLE, encoding="utf-8").read())
+    cls = m.classify_transactions([r["desc"] for r in rows])
+    split = m.fd_maturity_split(rows, cls)
+    assert split is not None
+    assert split["maturity_amount"] == 100000
+    assert split["rung1_amount"] + split["fd_amount"] == 100000
+    assert split["rung1_amount"] <= split["safe_ceiling"]
+    assert split["rung1_amount"] <= 10000
+
+
+def test_fd_moment_requires_separate_consent():
+    r = http().post("/api/moment", json={"consent": False, "lang": "en"})
+    j = r.get_json()
+    assert r.status_code == 200
+    assert j["consent"] is False and j["detected"] is False
+    assert j["message"] is None
+
+
+def test_fd_moment_route_requires_ai(ai):
+    r = http().post("/api/moment", json={"consent": True, "lang": "en"})
+    j = r.get_json()
+    assert r.status_code == 200
+    assert j["detected"] is True and j["mode"] == "ai"
+    assert j["split"]["rung1_amount"] + j["split"]["fd_amount"] == 100000
+
+
+def test_fd_moment_stops_without_ai(monkeypatch):
+    monkeypatch.setattr(m, "client", None)
+    r = http().post("/api/moment", json={"consent": True, "lang": "en"})
+    assert r.status_code == 503
+
+
+# ---------------------------------------------------------------- behaviour profile (F11)
+def test_behaviour_comfort_score_is_clamped_and_evidence_is_real(ai):
+    assert sigs.clamp_comfort(9) == 5
+    assert sigs.clamp_comfort(-2) == 1
+    rows = sample_rows()
+    cls = m.classify_transactions([r["desc"] for r in rows])
+    analysis = m.analyze_rows(rows, cls)
+    evidence = sigs.extract_signals(rows, cls, analysis, {"redeem_started": True})
+    assert len(evidence) <= 2
+    assert evidence and all(isinstance(line, str) for line in evidence)
+
+
+def test_signals_route_clamps_score_and_requires_ai(ai, monkeypatch):
+    def f(system, messages):
+        if "behaviour" in system.lower() or "evidence" in system.lower():
+            return 'Evidence.\nPROFILE_SCORE: {"comfort": 99, "evidence": ["No clear behaviour event was recorded."]}'
+        return fake_model(system, messages)
+    monkeypatch.setattr(m, "client", Fake(f))
+    r = http().post("/api/signals", json={"goal": "goal", "goal_years": 5, "lang": "en"})
+    j = r.get_json()
+    assert r.status_code == 200
+    assert j["comfort"] == 5
+    assert j["evidence"]
+
+
+def test_signals_route_stops_without_ai(monkeypatch):
+    monkeypatch.setattr(m, "client", None)
+    r = http().post("/api/signals", json={"goal": "goal", "goal_years": 5})
+    assert r.status_code == 503

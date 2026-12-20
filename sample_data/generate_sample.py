@@ -44,6 +44,9 @@ while d <= end:
     if random.random() < 0.05: add(d, random.choice(SHOP).format(r=ref()), -round(random.uniform(1200, 3200), 0))
     d += timedelta(days=1)
 
+# A synthetic maturity credit for the FD-maturity trigger.
+add(date(2026, 11, 28), "NEFT-FD MATURITY CREDIT-REF123456", 100000)
+
 with open("sample_data/transactions.csv", "w", newline="", encoding="utf-8") as f:
     w = csv.writer(f); w.writerow(["date", "description", "amount", "balance"]); w.writerows(rows)
 print(len(rows), "rows; final balance", rows[-1][3])

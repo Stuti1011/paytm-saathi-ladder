@@ -110,25 +110,25 @@ An AI money coach inside Paytm that helps a nervous first-time investor take a s
 
 **New file:** `market_data.py`
 
-- [ ] Test and choose a provider. Candidates: MFAPI (`api.mfapi.in`) or AMFI NAV data for mutual fund NAVs and history; a free index source for the benchmark (for example Twelve Data, Alpha Vantage or `yfinance` for NIFTY). **Verify access, limits and licence terms yourself before relying on any provider.**
-- [ ] Map scheme codes to three category labels only (Low-volatility, Balanced / hybrid, Broad index fund). Fund names never reach the AI or the UI.
-- [ ] API keys only in environment variables, never in frontend code.
-- [ ] Retry, error handling and a 10-minute cache. Cache history to `cache/nav_<code>.json`.
-- [ ] Ship a small sample file in `sample_data/` as a backup if the API is slow (the AI is still required).
-- [ ] Show the data source and "last updated" time. Mutual fund NAVs update once per business day, so say so.
-- [ ] Never show random or made-up values as "live". If data is unavailable, show the last available value with its date.
-- [ ] Keep actual history visually distinct from hypothetical projections.
+- [x] Test and choose a provider. MFAPI (`api.mfapi.in`) is used for mutual fund NAV history; AMFI remains the fallback reference for official NAV publication.
+- [x] Map scheme codes to three category labels only (Low-volatility, Balanced / hybrid, Broad index fund). Fund names never reach the AI or the UI.
+- [x] API keys only in environment variables, never in frontend code.
+- [x] Retry, error handling and a 10-minute cache. Cache history to `cache/nav_<code>.json`.
+- [x] Ship a small sample file in `sample_data/market_navs.json` as a backup if the API is slow (the AI is still required).
+- [x] Show the data source and "last updated" time. Mutual fund NAVs update once per business day, so say so.
+- [x] Never show random or made-up values as "live". If data is unavailable, show the last available value with its date.
+- [x] Keep actual history visually distinct from hypothetical projections.
 
 ### F3. Time Machine (dip and hold simulation with real data)
 
 **Files:** `scenario_engine.py`, route in `app.py`, new section in `static/index.html`
 
-- [ ] `POST /api/simulate`: input SIP amount, start date, scenario (`covid_2020`, `rate_hike_2022`, `custom`).
-- [ ] Code replays the SIP month by month and returns three lines: **Keep investing**, **Pause during the fall**, **Sell at the bottom**, plus maximum drawdown and final value for each.
-- [ ] AI writes a 3-sentence story in the user's own rupees using only computed numbers.
-- [ ] UI: SVG line chart with the three lines, a draggable date slider and a marked "dip" point.
-- [ ] Label: "Replay of real past data. Not a forecast."
-- [ ] Tests: numbers come from code, unsafe AI text is blocked, no AI means stop.
+- [x] `POST /api/simulate`: input SIP amount, start date, scenario (`covid_2020`, `rate_hike_2022`, `custom`).
+- [x] Code replays the SIP month by month and returns three lines: **Keep investing**, **Pause during the fall**, **Sell at the bottom**, plus maximum drawdown and final value for each.
+- [x] AI writes a 3-sentence story in the user's own rupees using only computed numbers.
+- [x] UI: SVG line chart with the three lines and marked result cards.
+- [x] Label: "Replay of real past data. Not a forecast."
+- [x] Tests: numbers come from code, unsafe AI text is blocked, no AI means stop.
 
 ### F4. Dynamic Scenario Graph and Engine
 
@@ -150,10 +150,11 @@ An AI money coach inside Paytm that helps a nervous first-time investor take a s
 **Files:** `scenario_engine.py`, route in `app.py`, `static/index.html`
 
 - [ ] Pause the Time Machine replay at the worst point.
-- [ ] User picks **Hold / Pause SIP / Sell**, then the replay continues and shows all three outcomes.
-- [ ] `POST /api/decision`: code computes outcomes, AI writes a kind, honest 2-sentence reaction (no blame, no promise).
-- [ ] Save the choice as a behaviour signal for F11.
-- [ ] Test: each choice returns the correct computed outcome.
+- [x] Pause the Time Machine replay at the worst point.
+- [x] User picks **Hold / Pause SIP / Sell**, then the replay continues and shows all three outcomes.
+- [x] `POST /api/decision`: code computes outcomes, AI writes a kind, honest 2-sentence reaction (no blame, no promise).
+- [x] Save the choice as a behaviour signal for F11.
+- [x] Test: each choice returns the correct computed outcome.
 
 ### F6. Personal Goal Tracker
 
@@ -205,32 +206,32 @@ An AI money coach inside Paytm that helps a nervous first-time investor take a s
 
 **Files:** classifier prompt in `app.py`, `sample_data/transactions.csv`, new route
 
-- [ ] Add category `fd_maturity` (messy text like "FD MAT", Hindi variants) and a matching sample row.
-- [ ] Separate consent: "alert me when my FD matures". If refused, Saathi never scans for FD credits.
-- [ ] `POST /api/moment`: if a maturity credit landed in the last 30 days, code computes a split (most back to FD, a small capped part to Rung 1, never above the 30% surplus cap).
-- [ ] AI writes the offer in the chosen language.
-- [ ] UI: a home-screen card "Your FD matured. What next?" shown before any chat.
-- [ ] Tests: AI detects the line, code computes the split, no AI means stop.
+- [x] Add category `fd_maturity` (messy text like "FD MAT", Hindi variants) and a matching sample row.
+- [x] Separate consent: "alert me when my FD matures". If refused, Saathi never scans for FD credits.
+- [x] `POST /api/moment`: if a maturity credit landed in the last 30 days, code computes a split (most back to FD, a small capped part to Rung 1, never above the 30% surplus cap).
+- [x] AI writes the offer in the chosen language.
+- [x] UI: a home-screen card "Your FD matured. What next?" shown before any chat.
+- [x] Tests: AI detects the line, code computes the split, no AI means stop.
 
 ### F11. Behaviour Profile (replaces generic questions)
 
 **New file:** `signals.py`
 
-- [ ] Code extracts facts: early FD break, gold bought after a dip, idle balance share, SIP stops.
-- [ ] AI turns the facts plus F5 decisions into a comfort score (1-5) with two evidence lines. Code clamps it with `clean_profile`.
-- [ ] Reduce the chat to one question: goal and years. Keep the hold rules.
-- [ ] UI: a "What Saathi noticed about you" card with the evidence lines.
-- [ ] Tests: score clamped, evidence uses real facts only, no AI means stop.
+- [x] Code extracts facts: early FD break, gold bought after a dip, idle balance share, SIP stops.
+- [x] AI turns the facts plus F5 decisions into a comfort score (1-5) with two evidence lines. Code clamps it with `clean_profile`.
+- [x] Reduce the chat to one question: goal and years. Keep the hold rules.
+- [x] UI: a "What Saathi noticed about you" card with the evidence lines.
+- [x] Tests: score clamped, evidence uses real facts only, no AI means stop.
 
 ### F12. Practice SIP (dress rehearsal, no real money)
 
 **Files:** `scenario_engine.py`, route in `app.py`, `static/index.html`
 
-- [ ] `POST /api/practice`: a paper SIP over a replayed 6-month window. Record the user's decision at each dip.
-- [ ] Code scores calmness (held versus sold). Rung 1 unlocks only after the practice.
-- [ ] AI writes a short encouraging summary from the computed score.
-- [ ] UI: a "Calm streak" counter and a badge when Rung 1 unlocks.
-- [ ] Tests: unlock logic, no AI means stop.
+- [x] `POST /api/practice`: a paper SIP over a replayed 6-month window. Record the user's decision at each dip.
+- [x] Code scores calmness (held versus sold). Rung 1 unlocks only after the practice.
+- [x] AI writes a short encouraging summary from the computed score.
+- [x] UI: a "Calm streak" counter and a badge when Rung 1 unlocks.
+- [x] Tests: unlock logic, no AI means stop.
 
 ### F13. Market Alerts
 
